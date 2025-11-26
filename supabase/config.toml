@@ -1,0 +1,4 @@
+project_id = "kabqzziwcrixouvqcmdf"
+
+[functions.bobo-chat]
+verify_jwt = true

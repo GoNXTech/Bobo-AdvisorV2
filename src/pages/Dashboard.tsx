@@ -10,6 +10,7 @@ import { BoBoChat } from "@/components/BoBoChat";
 const Dashboard = () => {
   const [showChat, setShowChat] = useState(false);
   const [profile, setProfile] = useState<any>(null);
+  const [quoteCount, setQuoteCount] = useState(0);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -26,14 +27,21 @@ const Dashboard = () => {
       return;
     }
 
-    // Fetch user profile
-    const { data: profileData } = await supabase
-      .from("profiles")
-      .select("*")
-      .eq("id", session.user.id)
-      .single();
+    // Fetch user profile and quote count in parallel
+    const [profileResult, quotesResult] = await Promise.all([
+      supabase
+        .from("profiles")
+        .select("*")
+        .eq("id", session.user.id)
+        .single(),
+      supabase
+        .from("quotes")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", session.user.id),
+    ]);
 
-    setProfile(profileData);
+    setProfile(profileResult.data);
+    setQuoteCount(quotesResult.count || 0);
   };
 
   return (
@@ -79,7 +87,7 @@ const Dashboard = () => {
                 <div>
                   <h3 className="font-semibold">View My Quotes</h3>
                   <p className="text-sm text-muted-foreground">
-                    0 saved quotes
+                    {quoteCount} saved quote{quoteCount !== 1 ? "s" : ""}
                   </p>
                 </div>
               </CardContent>

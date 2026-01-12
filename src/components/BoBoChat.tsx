@@ -3,9 +3,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { X, Send, Bot, User as UserIcon, Loader2 } from "lucide-react";
+import { X, Send, Bot, User as UserIcon, Loader2, LayoutGrid } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { QuoteOptionsView, QuoteOption, QuoteSummary } from "@/components/QuoteOptionsView";
+import { parseQuoteOptions, shouldShowQuoteOptions } from "@/lib/parseQuoteOptions";
 
 interface Message {
   role: "user" | "assistant";
@@ -26,6 +28,8 @@ export const BoBoChat = ({ onClose }: BoBoChatProps) => {
   ]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [showQuoteView, setShowQuoteView] = useState(false);
+  const [quoteSummary, setQuoteSummary] = useState<QuoteSummary | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
 
@@ -35,6 +39,14 @@ export const BoBoChat = ({ onClose }: BoBoChatProps) => {
 
   useEffect(() => {
     scrollToBottom();
+  }, [messages]);
+
+  // Check for quote options whenever messages change
+  useEffect(() => {
+    const summary = parseQuoteOptions(messages);
+    if (summary && summary.recommendations.length >= 2) {
+      setQuoteSummary(summary);
+    }
   }, [messages]);
 
   const handleSend = async () => {
@@ -75,6 +87,119 @@ export const BoBoChat = ({ onClose }: BoBoChatProps) => {
     }
   };
 
+  const handleViewQuotes = () => {
+    setShowQuoteView(true);
+  };
+
+  const handleContinueChat = () => {
+    setShowQuoteView(false);
+  };
+
+  const handleSaveQuote = async (option: QuoteOption) => {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      
+      if (!session) {
+        toast({
+          title: "Sign in required",
+          description: "Please sign in to save quotes.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      const quoteNumber = `NXT-${Date.now().toString(36).toUpperCase()}`;
+      const expiresAt = new Date();
+      expiresAt.setDate(expiresAt.getDate() + 30);
+
+      const { error } = await supabase.from("quotes").insert({
+        user_id: session.user.id,
+        quote_number: quoteNumber,
+        products: [
+          {
+            name: option.productName,
+            price: option.price,
+            msrp: option.msrp,
+            tier: option.tier,
+            specifications: option.specifications,
+          },
+        ],
+        total_amount: option.price,
+        expires_at: expiresAt.toISOString(),
+        status: "draft",
+        notes: `${option.tier.charAt(0).toUpperCase() + option.tier.slice(1)} tier recommendation from BoBo AI`,
+      });
+
+      if (error) throw error;
+
+      toast({
+        title: "Quote saved!",
+        description: `Quote ${quoteNumber} has been saved to your dashboard.`,
+      });
+    } catch (error: any) {
+      console.error("Save quote error:", error);
+      toast({
+        title: "Error",
+        description: "Failed to save quote. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleGenerateBusinessCase = (option: QuoteOption) => {
+    // Add a message to continue the conversation about business case
+    const businessCasePrompt = `Please generate a business case for the ${option.productName}. Include:
+1. Executive summary
+2. Cost-benefit analysis (comparing the $${option.price} price vs $${option.msrp} MSRP)
+3. ROI projection
+4. Implementation timeline
+5. Risk assessment`;
+
+    setShowQuoteView(false);
+    setInput(businessCasePrompt);
+    
+    toast({
+      title: "Business case request ready",
+      description: "Click send to generate the business case.",
+    });
+  };
+
+  const hasQuoteOptions = quoteSummary && quoteSummary.recommendations.length >= 2;
+
+  // Show quote options view
+  if (showQuoteView && quoteSummary) {
+    return (
+      <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <Card className="w-full max-w-5xl max-h-[90vh] overflow-auto shadow-strong border-none">
+          <CardHeader className="flex-row items-center justify-between space-y-0 pb-4 border-b sticky top-0 bg-card z-10">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 bg-gradient-hero rounded-full flex items-center justify-center">
+                <Bot className="w-6 h-6 text-white" />
+              </div>
+              <div>
+                <CardTitle>BoBo's Recommendations</CardTitle>
+                <p className="text-sm text-muted-foreground">
+                  Compare options and save your preferred quote
+                </p>
+              </div>
+            </div>
+            <Button variant="ghost" size="icon" onClick={onClose}>
+              <X className="w-5 h-5" />
+            </Button>
+          </CardHeader>
+
+          <QuoteOptionsView
+            summary={quoteSummary}
+            onContinueChat={handleContinueChat}
+            onSaveQuote={handleSaveQuote}
+            onGenerateBusinessCase={handleGenerateBusinessCase}
+          />
+        </Card>
+      </div>
+    );
+  }
+
+  // Show chat view
   return (
     <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
       <Card className="w-full max-w-3xl h-[600px] flex flex-col shadow-strong border-none">
@@ -90,9 +215,22 @@ export const BoBoChat = ({ onClose }: BoBoChatProps) => {
               </p>
             </div>
           </div>
-          <Button variant="ghost" size="icon" onClick={onClose}>
-            <X className="w-5 h-5" />
-          </Button>
+          <div className="flex items-center gap-2">
+            {hasQuoteOptions && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleViewQuotes}
+                className="gap-2"
+              >
+                <LayoutGrid className="w-4 h-4" />
+                View Quotes
+              </Button>
+            )}
+            <Button variant="ghost" size="icon" onClick={onClose}>
+              <X className="w-5 h-5" />
+            </Button>
+          </div>
         </CardHeader>
 
         <ScrollArea className="flex-1 p-6">
@@ -138,6 +276,21 @@ export const BoBoChat = ({ onClose }: BoBoChatProps) => {
             <div ref={messagesEndRef} />
           </div>
         </ScrollArea>
+
+        {/* Quote options prompt */}
+        {hasQuoteOptions && !loading && (
+          <div className="mx-6 mb-2 p-3 bg-primary/5 border border-primary/20 rounded-lg flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <LayoutGrid className="w-4 h-4 text-primary" />
+              <span className="text-sm font-medium">
+                {quoteSummary.recommendations.length} options ready to compare
+              </span>
+            </div>
+            <Button size="sm" onClick={handleViewQuotes} className="gap-2">
+              View Quote Cards
+            </Button>
+          </div>
+        )}
 
         <CardContent className="border-t pt-4">
           <div className="flex gap-2">

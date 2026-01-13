@@ -14,6 +14,77 @@ export type Database = {
   }
   public: {
     Tables: {
+      business_cases: {
+        Row: {
+          annual_savings: number
+          competitive_advantage: string | null
+          created_at: string
+          current_situation: string | null
+          executive_summary: string | null
+          id: string
+          payback_period: number | null
+          pdf_url: string | null
+          productivity_improvements: string | null
+          project_name: string
+          proposed_solution: string | null
+          related_quote_id: string | null
+          risk_mitigation: string | null
+          roi_percentage: number
+          status: string
+          total_investment: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          annual_savings?: number
+          competitive_advantage?: string | null
+          created_at?: string
+          current_situation?: string | null
+          executive_summary?: string | null
+          id?: string
+          payback_period?: number | null
+          pdf_url?: string | null
+          productivity_improvements?: string | null
+          project_name: string
+          proposed_solution?: string | null
+          related_quote_id?: string | null
+          risk_mitigation?: string | null
+          roi_percentage?: number
+          status?: string
+          total_investment?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          annual_savings?: number
+          competitive_advantage?: string | null
+          created_at?: string
+          current_situation?: string | null
+          executive_summary?: string | null
+          id?: string
+          payback_period?: number | null
+          pdf_url?: string | null
+          productivity_improvements?: string | null
+          project_name?: string
+          proposed_solution?: string | null
+          related_quote_id?: string | null
+          risk_mitigation?: string | null
+          roi_percentage?: number
+          status?: string
+          total_investment?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "business_cases_related_quote_id_fkey"
+            columns: ["related_quote_id"]
+            isOneToOne: false
+            referencedRelation: "quotes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       conversations: {
         Row: {
           context: Json | null

@@ -4,13 +4,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { Header } from "@/components/Header";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { MessageSquare, FileText, ShoppingBag, User } from "lucide-react";
+import { MessageSquare, FileText, ShoppingBag, User, Calculator } from "lucide-react";
 import { BoBoChat } from "@/components/BoBoChat";
 
 const Dashboard = () => {
   const [showChat, setShowChat] = useState(false);
   const [profile, setProfile] = useState<any>(null);
   const [quoteCount, setQuoteCount] = useState(0);
+  const [businessCaseCount, setBusinessCaseCount] = useState(0);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -27,8 +28,8 @@ const Dashboard = () => {
       return;
     }
 
-    // Fetch user profile and quote count in parallel
-    const [profileResult, quotesResult] = await Promise.all([
+    // Fetch user profile, quote count, and business case count in parallel
+    const [profileResult, quotesResult, businessCasesResult] = await Promise.all([
       supabase
         .from("profiles")
         .select("*")
@@ -38,10 +39,15 @@ const Dashboard = () => {
         .from("quotes")
         .select("id", { count: "exact", head: true })
         .eq("user_id", session.user.id),
+      supabase
+        .from("business_cases")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", session.user.id),
     ]);
 
     setProfile(profileResult.data);
     setQuoteCount(quotesResult.count || 0);
+    setBusinessCaseCount(businessCasesResult.count || 0);
   };
 
   return (
@@ -95,16 +101,16 @@ const Dashboard = () => {
 
             <Card
               className="border-none shadow-soft hover:shadow-medium transition-all cursor-pointer group"
-              onClick={() => navigate("/marketplace")}
+              onClick={() => navigate("/business-cases")}
             >
               <CardContent className="p-6 space-y-3">
-                <div className="w-12 h-12 bg-accent/10 rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform">
-                  <ShoppingBag className="w-6 h-6 text-accent" />
+                <div className="w-12 h-12 bg-emerald-500/10 rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <Calculator className="w-6 h-6 text-emerald-600" />
                 </div>
                 <div>
-                  <h3 className="font-semibold">Browse Marketplace</h3>
+                  <h3 className="font-semibold">Business Cases</h3>
                   <p className="text-sm text-muted-foreground">
-                    Discover products
+                    {businessCaseCount} saved case{businessCaseCount !== 1 ? "s" : ""}
                   </p>
                 </div>
               </CardContent>

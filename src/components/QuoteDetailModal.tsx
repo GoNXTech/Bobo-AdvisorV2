@@ -1,0 +1,389 @@
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+import {
+  Calendar,
+  Package,
+  DollarSign,
+  FileText,
+  Download,
+  Mail,
+  Edit,
+  ShoppingCart,
+  X,
+  Cpu,
+  HardDrive,
+  Monitor,
+  Wifi,
+} from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+
+interface QuoteProduct {
+  name: string;
+  price: number;
+  msrp: number;
+  tier: string;
+  specifications?: Record<string, string>;
+  sku?: string;
+  quantity?: number;
+  category?: string;
+}
+
+interface Quote {
+  id: string;
+  quote_number: string;
+  products: QuoteProduct[];
+  total_amount: number;
+  status: string;
+  notes: string | null;
+  created_at: string;
+  expires_at: string;
+}
+
+interface QuoteDetailModalProps {
+  quote: Quote | null;
+  open: boolean;
+  onClose: () => void;
+  onGenerateBusinessCase: (quote: Quote) => void;
+}
+
+const tierConfig: Record<string, { label: string; className: string }> = {
+  affordable: {
+    label: "Affordable",
+    className: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20",
+  },
+  standard: {
+    label: "Standard",
+    className: "bg-blue-500/10 text-blue-600 border-blue-500/20",
+  },
+  premium: {
+    label: "Premium",
+    className: "bg-purple-500/10 text-purple-600 border-purple-500/20",
+  },
+};
+
+const statusConfig: Record<string, { label: string; className: string }> = {
+  draft: {
+    label: "Draft",
+    className: "bg-muted text-muted-foreground",
+  },
+  pending: {
+    label: "Pending",
+    className: "bg-yellow-500/10 text-yellow-600 border-yellow-500/20",
+  },
+  approved: {
+    label: "Approved",
+    className: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20",
+  },
+  purchased: {
+    label: "Purchased",
+    className: "bg-blue-500/10 text-blue-600 border-blue-500/20",
+  },
+};
+
+const getSpecIcon = (key: string) => {
+  const keyLower = key.toLowerCase();
+  if (keyLower.includes("processor") || keyLower.includes("cpu")) return Cpu;
+  if (keyLower.includes("storage") || keyLower.includes("ssd") || keyLower.includes("hdd")) return HardDrive;
+  if (keyLower.includes("display") || keyLower.includes("screen")) return Monitor;
+  if (keyLower.includes("network") || keyLower.includes("wifi")) return Wifi;
+  return Package;
+};
+
+export const QuoteDetailModal = ({
+  quote,
+  open,
+  onClose,
+  onGenerateBusinessCase,
+}: QuoteDetailModalProps) => {
+  const { toast } = useToast();
+
+  if (!quote) return null;
+
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString("en-US", {
+      month: "long",
+      day: "numeric",
+      year: "numeric",
+    });
+  };
+
+  const formatPrice = (price: number) => {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: "USD",
+      minimumFractionDigits: 0,
+    }).format(price);
+  };
+
+  const handleDownloadPDF = () => {
+    toast({
+      title: "Coming Soon",
+      description: "PDF download will be available shortly.",
+    });
+  };
+
+  const handleEmailQuote = () => {
+    toast({
+      title: "Coming Soon",
+      description: "Email functionality will be available shortly.",
+    });
+  };
+
+  const handleEditQuote = () => {
+    toast({
+      title: "Coming Soon",
+      description: "Quote editing will be available shortly.",
+    });
+  };
+
+  const handlePurchase = () => {
+    toast({
+      title: "Coming Soon",
+      description: "Purchase workflow will be available shortly.",
+    });
+  };
+
+  const status = statusConfig[quote.status] || statusConfig.draft;
+
+  return (
+    <Dialog open={open} onOpenChange={onClose}>
+      <DialogContent className="max-w-4xl max-h-[90vh] p-0 overflow-hidden">
+        <DialogHeader className="p-6 pb-0">
+          <div className="flex items-start justify-between">
+            <div className="space-y-1">
+              <DialogTitle className="text-2xl">{quote.quote_number}</DialogTitle>
+              <div className="flex items-center gap-2 flex-wrap">
+                {quote.products[0] && (
+                  <Badge className={tierConfig[quote.products[0].tier]?.className}>
+                    {tierConfig[quote.products[0].tier]?.label || quote.products[0].tier}
+                  </Badge>
+                )}
+                <Badge className={status.className}>{status.label}</Badge>
+              </div>
+            </div>
+            <Button variant="ghost" size="icon" onClick={onClose}>
+              <X className="w-5 h-5" />
+            </Button>
+          </div>
+        </DialogHeader>
+
+        <ScrollArea className="max-h-[calc(90vh-200px)]">
+          <div className="p-6 space-y-6">
+            {/* Quote Info */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <Card>
+                <CardContent className="p-4">
+                  <div className="flex items-center gap-2 text-muted-foreground mb-1">
+                    <Calendar className="w-4 h-4" />
+                    <span className="text-xs">Created</span>
+                  </div>
+                  <p className="font-medium">{formatDate(quote.created_at)}</p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="p-4">
+                  <div className="flex items-center gap-2 text-muted-foreground mb-1">
+                    <Calendar className="w-4 h-4" />
+                    <span className="text-xs">Expires</span>
+                  </div>
+                  <p className="font-medium">{formatDate(quote.expires_at)}</p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="p-4">
+                  <div className="flex items-center gap-2 text-muted-foreground mb-1">
+                    <Package className="w-4 h-4" />
+                    <span className="text-xs">Products</span>
+                  </div>
+                  <p className="font-medium">{quote.products.length} item{quote.products.length !== 1 ? "s" : ""}</p>
+                </CardContent>
+              </Card>
+              <Card className="bg-primary/5 border-primary/20">
+                <CardContent className="p-4">
+                  <div className="flex items-center gap-2 text-primary mb-1">
+                    <DollarSign className="w-4 h-4" />
+                    <span className="text-xs">Total</span>
+                  </div>
+                  <p className="font-bold text-xl text-primary">{formatPrice(quote.total_amount)}</p>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Products */}
+            <div>
+              <h3 className="text-lg font-semibold mb-4">Products</h3>
+              <Accordion type="multiple" className="space-y-3">
+                {quote.products.map((product, index) => {
+                  const tier = tierConfig[product.tier] || tierConfig.standard;
+                  const savings = product.msrp - product.price;
+                  const quantity = product.quantity || 1;
+
+                  return (
+                    <AccordionItem
+                      key={index}
+                      value={`product-${index}`}
+                      className="border rounded-lg px-4"
+                    >
+                      <AccordionTrigger className="hover:no-underline py-4">
+                        <div className="flex items-center justify-between w-full pr-4">
+                          <div className="flex items-center gap-3 text-left">
+                            <div className="w-10 h-10 bg-muted rounded-lg flex items-center justify-center">
+                              <Package className="w-5 h-5 text-muted-foreground" />
+                            </div>
+                            <div>
+                              <p className="font-medium">{product.name}</p>
+                              {product.sku && (
+                                <p className="text-xs text-muted-foreground">SKU: {product.sku}</p>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-4">
+                            <Badge className={tier.className}>{tier.label}</Badge>
+                            <span className="font-bold text-primary">
+                              {formatPrice(product.price)}
+                            </span>
+                          </div>
+                        </div>
+                      </AccordionTrigger>
+                      <AccordionContent className="pb-4">
+                        <div className="space-y-4">
+                          {/* Specifications */}
+                          {product.specifications && Object.keys(product.specifications).length > 0 && (
+                            <div>
+                              <h4 className="text-sm font-medium mb-3">Specifications</h4>
+                              <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                                {Object.entries(product.specifications).map(([key, value]) => {
+                                  const Icon = getSpecIcon(key);
+                                  return (
+                                    <div
+                                      key={key}
+                                      className="flex items-start gap-2 p-3 bg-muted/50 rounded-lg"
+                                    >
+                                      <Icon className="w-4 h-4 text-muted-foreground mt-0.5" />
+                                      <div>
+                                        <p className="text-xs text-muted-foreground capitalize">
+                                          {key.replace(/_/g, " ")}
+                                        </p>
+                                        <p className="text-sm font-medium">{value}</p>
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Pricing Breakdown */}
+                          <div>
+                            <h4 className="text-sm font-medium mb-3">Pricing Breakdown</h4>
+                            <div className="bg-muted/50 rounded-lg p-4 space-y-2">
+                              <div className="flex justify-between text-sm">
+                                <span className="text-muted-foreground">List Price (MSRP)</span>
+                                <span className="line-through text-muted-foreground">
+                                  {formatPrice(product.msrp)}
+                                </span>
+                              </div>
+                              <div className="flex justify-between text-sm">
+                                <span className="text-muted-foreground">Your Price</span>
+                                <span className="font-medium">{formatPrice(product.price)}</span>
+                              </div>
+                              <div className="flex justify-between text-sm text-emerald-600">
+                                <span>Savings</span>
+                                <span className="font-medium">{formatPrice(savings)}</span>
+                              </div>
+                              <Separator className="my-2" />
+                              <div className="flex justify-between text-sm">
+                                <span className="text-muted-foreground">Quantity</span>
+                                <span>{quantity}</span>
+                              </div>
+                              <div className="flex justify-between font-bold">
+                                <span>Line Total</span>
+                                <span className="text-primary">{formatPrice(product.price * quantity)}</span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </AccordionContent>
+                    </AccordionItem>
+                  );
+                })}
+              </Accordion>
+            </div>
+
+            {/* Quote Summary */}
+            <Card className="bg-muted/30">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base">Quote Summary</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Subtotal</span>
+                  <span>{formatPrice(quote.total_amount)}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Estimated Tax</span>
+                  <span className="text-muted-foreground">Calculated at checkout</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Shipping</span>
+                  <span className="text-muted-foreground">TBD</span>
+                </div>
+                <Separator />
+                <div className="flex justify-between font-bold text-lg">
+                  <span>Total</span>
+                  <span className="text-primary">{formatPrice(quote.total_amount)}</span>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Notes */}
+            {quote.notes && (
+              <Card>
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base">Notes</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm text-muted-foreground">{quote.notes}</p>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        </ScrollArea>
+
+        {/* Action Buttons */}
+        <div className="border-t p-4 flex flex-wrap gap-2 justify-end bg-muted/30">
+          <Button variant="outline" size="sm" onClick={handleEditQuote}>
+            <Edit className="w-4 h-4 mr-2" />
+            Edit Quote
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => onGenerateBusinessCase(quote)}>
+            <FileText className="w-4 h-4 mr-2" />
+            Generate Business Case
+          </Button>
+          <Button variant="outline" size="sm" onClick={handleDownloadPDF}>
+            <Download className="w-4 h-4 mr-2" />
+            Download PDF
+          </Button>
+          <Button variant="outline" size="sm" onClick={handleEmailQuote}>
+            <Mail className="w-4 h-4 mr-2" />
+            Email Quote
+          </Button>
+          <Button size="sm" className="bg-gradient-hero" onClick={handlePurchase}>
+            <ShoppingCart className="w-4 h-4 mr-2" />
+            Submit for Approval
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+};

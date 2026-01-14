@@ -209,42 +209,73 @@ export type Database = {
       }
       quotes: {
         Row: {
+          budget_cycle: string | null
+          budget_cycle_custom: Json | null
           created_at: string | null
+          expiration_period_days: number
           expires_at: string
           id: string
+          is_renewal: boolean
           notes: string | null
+          original_quote_id: string | null
           products: Json
           quote_number: string
+          renewal_date: string | null
+          stage: string
+          stage_history: Json
           status: string
           total_amount: number
           updated_at: string | null
           user_id: string
         }
         Insert: {
+          budget_cycle?: string | null
+          budget_cycle_custom?: Json | null
           created_at?: string | null
+          expiration_period_days?: number
           expires_at: string
           id?: string
+          is_renewal?: boolean
           notes?: string | null
+          original_quote_id?: string | null
           products: Json
           quote_number: string
+          renewal_date?: string | null
+          stage?: string
+          stage_history?: Json
           status?: string
           total_amount: number
           updated_at?: string | null
           user_id: string
         }
         Update: {
+          budget_cycle?: string | null
+          budget_cycle_custom?: Json | null
           created_at?: string | null
+          expiration_period_days?: number
           expires_at?: string
           id?: string
+          is_renewal?: boolean
           notes?: string | null
+          original_quote_id?: string | null
           products?: Json
           quote_number?: string
+          renewal_date?: string | null
+          stage?: string
+          stage_history?: Json
           status?: string
           total_amount?: number
           updated_at?: string | null
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "quotes_original_quote_id_fkey"
+            columns: ["original_quote_id"]
+            isOneToOne: false
+            referencedRelation: "quotes"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "quotes_user_id_fkey"
             columns: ["user_id"]

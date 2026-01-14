@@ -1,14 +1,17 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { Json } from "@/integrations/supabase/types";
 import { Header } from "@/components/Header";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, Trash2, FileText, Calendar, Package } from "lucide-react";
+import { ArrowLeft, FileText, RefreshCw } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { QuoteDetailModal } from "@/components/QuoteDetailModal";
 import { BoBoChat } from "@/components/BoBoChat";
+import { QuoteCard } from "@/components/QuoteCard";
+import { QuoteFilters, StageFilter, SortOption, getFilteredQuotes, getSortedQuotes } from "@/components/QuoteFilters";
+import { QuoteStage, StageHistoryEntry } from "@/components/QuoteLifecycle";
 
 interface QuoteProduct {
   name: string;
@@ -27,6 +30,13 @@ interface Quote {
   notes: string | null;
   created_at: string;
   expires_at: string;
+  stage: QuoteStage;
+  stage_history: StageHistoryEntry[];
+  expiration_period_days: number;
+  is_renewal: boolean;
+  original_quote_id: string | null;
+  renewal_date: string | null;
+  budget_cycle: string | null;
 }
 
 const Quotes = () => {
@@ -35,11 +45,20 @@ const Quotes = () => {
   const [selectedQuote, setSelectedQuote] = useState<Quote | null>(null);
   const [showChat, setShowChat] = useState(false);
   const [businessCasePrompt, setBusinessCasePrompt] = useState<string | null>(null);
+  
+  // Filter and sort state
+  const [activeFilter, setActiveFilter] = useState<StageFilter>("all");
+  const [sortBy, setSortBy] = useState<SortOption>("expires_at");
+  const [searchQuery, setSearchQuery] = useState("");
+  
   const navigate = useNavigate();
   const { toast } = useToast();
 
   useEffect(() => {
     fetchQuotes();
+    // Check for expired quotes every minute
+    const interval = setInterval(checkExpiredQuotes, 60000);
+    return () => clearInterval(interval);
   }, []);
 
   const fetchQuotes = async () => {
@@ -64,9 +83,94 @@ const Quotes = () => {
         variant: "destructive",
       });
     } else {
-      setQuotes((data as unknown as Quote[]) || []);
+      const quotesData = (data as unknown as Quote[]) || [];
+      setQuotes(quotesData);
+      // Check for expired quotes on load
+      checkAndUpdateExpiredQuotes(quotesData);
     }
     setLoading(false);
+  };
+
+  const checkExpiredQuotes = async () => {
+    const now = new Date();
+    const expiredQuotes = quotes.filter((q) => {
+      if (q.stage === "expired" || q.stage === "procure") return false;
+      return new Date(q.expires_at) < now;
+    });
+
+    for (const quote of expiredQuotes) {
+      await updateQuoteStage(quote.id, "expired", "Quote automatically expired");
+    }
+  };
+
+  const checkAndUpdateExpiredQuotes = async (quotesData: Quote[]) => {
+    const now = new Date();
+    const expiredQuotes = quotesData.filter((q) => {
+      if (q.stage === "expired" || q.stage === "procure") return false;
+      return new Date(q.expires_at) < now;
+    });
+
+    for (const quote of expiredQuotes) {
+      await updateQuoteStage(quote.id, "expired", "Quote automatically expired");
+    }
+  };
+
+  const updateQuoteStage = async (quoteId: string, newStage: QuoteStage, note?: string) => {
+    const quote = quotes.find((q) => q.id === quoteId);
+    if (!quote) return;
+
+    const newHistoryEntry: StageHistoryEntry = {
+      stage: newStage,
+      changedAt: new Date().toISOString(),
+      note,
+    };
+
+    const updatedHistory = [...(quote.stage_history || []), newHistoryEntry];
+
+    // If moving to procure stage, extend expiration by 60 days
+    let updatedExpiresAt = quote.expires_at;
+    if (newStage === "procure") {
+      const newExpDate = new Date();
+      newExpDate.setDate(newExpDate.getDate() + 60);
+      updatedExpiresAt = newExpDate.toISOString();
+    }
+
+    const { error } = await supabase
+      .from("quotes")
+      .update({
+        stage: newStage,
+        stage_history: updatedHistory as unknown as Json,
+        expires_at: updatedExpiresAt,
+      })
+      .eq("id", quoteId);
+
+    if (error) {
+      toast({
+        title: "Error",
+        description: "Failed to update quote stage.",
+        variant: "destructive",
+      });
+    } else {
+      setQuotes((prev) =>
+        prev.map((q) =>
+          q.id === quoteId
+            ? { ...q, stage: newStage, stage_history: updatedHistory, expires_at: updatedExpiresAt }
+            : q
+        )
+      );
+      
+      // Update selectedQuote if it's the one being modified
+      if (selectedQuote?.id === quoteId) {
+        setSelectedQuote((prev) =>
+          prev ? { ...prev, stage: newStage, stage_history: updatedHistory, expires_at: updatedExpiresAt } : null
+        );
+      }
+
+      toast({
+        title: "Status Updated",
+        description: `Quote moved to ${newStage.charAt(0).toUpperCase() + newStage.slice(1)}`,
+      });
+    }
   };
 
   const handleDelete = async (e: React.MouseEvent, id: string, quoteNumber: string) => {
@@ -103,43 +207,56 @@ const Quotes = () => {
     }
   };
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    });
+  const handleRequestNewQuote = (quote: Quote) => {
+    const productNames = quote.products.map((p) => p.name).join(", ");
+    const prompt = `I need a new quote for the same products as my expired quote ${quote.quote_number}. The products were: ${productNames}. Please provide an updated quote with current pricing.`;
+    setBusinessCasePrompt(prompt);
+    setSelectedQuote(null);
+    setShowChat(true);
   };
 
-  const formatPrice = (price: number) => {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: "USD",
-      minimumFractionDigits: 0,
-    }).format(price);
-  };
+  // Filter and sort quotes
+  const filteredAndSortedQuotes = useMemo(() => {
+    let result = quotes;
 
-  const tierConfig: Record<string, { label: string; className: string }> = {
-    affordable: {
-      label: "Affordable",
-      className: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20",
-    },
-    standard: {
-      label: "Standard",
-      className: "bg-blue-500/10 text-blue-600 border-blue-500/20",
-    },
-    premium: {
-      label: "Premium",
-      className: "bg-purple-500/10 text-purple-600 border-purple-500/20",
-    },
-  };
+    // Search filter
+    if (searchQuery.trim()) {
+      const query = searchQuery.toLowerCase();
+      result = result.filter(
+        (q) =>
+          q.quote_number.toLowerCase().includes(query) ||
+          q.products.some((p) => p.name.toLowerCase().includes(query))
+      );
+    }
+
+    // Stage filter
+    result = getFilteredQuotes(result, activeFilter);
+
+    // Sort
+    result = getSortedQuotes(result, sortBy);
+
+    return result;
+  }, [quotes, searchQuery, activeFilter, sortBy]);
+
+  // Calculate counts for filter badges
+  const quoteCounts = useMemo(() => {
+    const activeStages: QuoteStage[] = ["received", "evaluating", "validated", "approval", "procure"];
+    return {
+      all: quotes.length,
+      active: quotes.filter((q) => activeStages.includes(q.stage)).length,
+      awaiting_approval: quotes.filter((q) => q.stage === "approval").length,
+      ready_to_purchase: quotes.filter((q) => q.stage === "procure").length,
+      expired: quotes.filter((q) => q.stage === "expired").length,
+      renewals: quotes.filter((q) => q.is_renewal).length,
+    };
+  }, [quotes]);
 
   return (
     <div className="min-h-screen bg-background">
       <Header />
 
       <div className="container mx-auto px-4 py-8">
-        <div className="max-w-4xl mx-auto space-y-6">
+        <div className="max-w-5xl mx-auto space-y-6">
           {/* Header */}
           <div className="flex items-center gap-4">
             <Button variant="ghost" size="icon" onClick={() => navigate("/dashboard")}>
@@ -152,6 +269,19 @@ const Quotes = () => {
               </p>
             </div>
           </div>
+
+          {/* Filters */}
+          {quotes.length > 0 && (
+            <QuoteFilters
+              activeFilter={activeFilter}
+              onFilterChange={setActiveFilter}
+              sortBy={sortBy}
+              onSortChange={setSortBy}
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              quoteCounts={quoteCounts}
+            />
+          )}
 
           {/* Quotes List */}
           {loading ? (
@@ -166,60 +296,27 @@ const Quotes = () => {
                 </Button>
               </CardContent>
             </Card>
+          ) : filteredAndSortedQuotes.length === 0 ? (
+            <Card className="border-dashed">
+              <CardContent className="text-center py-12">
+                <FileText className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
+                <p className="text-muted-foreground mb-4">No quotes match your filters.</p>
+                <Button variant="outline" onClick={() => setActiveFilter("all")}>
+                  Clear Filters
+                </Button>
+              </CardContent>
+            </Card>
           ) : (
             <div className="space-y-4">
-              {quotes.map((quote) => {
-                const product = quote.products[0];
-                const tier = tierConfig[product?.tier] || tierConfig.standard;
-
-                return (
-                  <Card
-                    key={quote.id}
-                    className="hover:shadow-md transition-shadow cursor-pointer"
-                    onClick={() => setSelectedQuote(quote)}
-                  >
-                    <CardHeader className="pb-2">
-                      <div className="flex items-start justify-between">
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2">
-                            <CardTitle className="text-lg">{quote.quote_number}</CardTitle>
-                            <Badge className={tier.className}>{tier.label}</Badge>
-                            <Badge variant="outline" className="capitalize">
-                              {quote.status}
-                            </Badge>
-                          </div>
-                          <p className="text-sm text-muted-foreground">{product?.name}</p>
-                        </div>
-                        <span className="text-2xl font-bold text-primary">
-                          {formatPrice(quote.total_amount)}
-                        </span>
-                      </div>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-6 text-sm text-muted-foreground">
-                          <div className="flex items-center gap-1.5">
-                            <Calendar className="w-4 h-4" />
-                            <span>Created {formatDate(quote.created_at)}</span>
-                          </div>
-                          <div className="flex items-center gap-1.5">
-                            <Package className="w-4 h-4" />
-                            <span>Expires {formatDate(quote.expires_at)}</span>
-                          </div>
-                        </div>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="text-destructive hover:text-destructive hover:bg-destructive/10"
-                          onClick={(e) => handleDelete(e, quote.id, quote.quote_number)}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
-                      </div>
-                    </CardContent>
-                  </Card>
-                );
-              })}
+              {filteredAndSortedQuotes.map((quote) => (
+                <QuoteCard
+                  key={quote.id}
+                  quote={quote}
+                  onView={() => setSelectedQuote(quote)}
+                  onDelete={(e) => handleDelete(e, quote.id, quote.quote_number)}
+                  onStageChange={(stage, note) => updateQuoteStage(quote.id, stage, note)}
+                />
+              ))}
             </div>
           )}
         </div>
@@ -231,6 +328,10 @@ const Quotes = () => {
         open={!!selectedQuote}
         onClose={() => setSelectedQuote(null)}
         onGenerateBusinessCase={handleGenerateBusinessCase}
+        onStageChange={(stage, note) =>
+          selectedQuote && updateQuoteStage(selectedQuote.id, stage, note)
+        }
+        onRequestNewQuote={handleRequestNewQuote}
       />
 
       {/* BoBo Chat for Business Case Generation */}

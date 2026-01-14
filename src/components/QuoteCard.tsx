@@ -1,0 +1,169 @@
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Trash2, Calendar, RefreshCw, Eye } from "lucide-react";
+import {
+  QuoteStage,
+  StageBadge,
+  ExpirationBadge,
+  StageChangeDropdown,
+  StageHistoryEntry,
+} from "./QuoteLifecycle";
+import { cn } from "@/lib/utils";
+
+interface QuoteProduct {
+  name: string;
+  price: number;
+  msrp: number;
+  tier: string;
+  specifications?: Record<string, string>;
+}
+
+interface QuoteCardProps {
+  quote: {
+    id: string;
+    quote_number: string;
+    products: QuoteProduct[];
+    total_amount: number;
+    status: string;
+    notes: string | null;
+    created_at: string;
+    expires_at: string;
+    stage: QuoteStage;
+    stage_history: StageHistoryEntry[];
+    is_renewal: boolean;
+    budget_cycle: string | null;
+  };
+  onView: () => void;
+  onDelete: (e: React.MouseEvent) => void;
+  onStageChange: (stage: QuoteStage, note?: string) => void;
+}
+
+const tierConfig: Record<string, { label: string; className: string }> = {
+  affordable: {
+    label: "Affordable",
+    className: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20",
+  },
+  standard: {
+    label: "Standard",
+    className: "bg-blue-500/10 text-blue-600 border-blue-500/20",
+  },
+  premium: {
+    label: "Premium",
+    className: "bg-purple-500/10 text-purple-600 border-purple-500/20",
+  },
+};
+
+export const QuoteCard = ({ quote, onView, onDelete, onStageChange }: QuoteCardProps) => {
+  const product = quote.products[0];
+  const tier = tierConfig[product?.tier] || tierConfig.standard;
+  const isExpired = quote.stage === "expired";
+
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    });
+  };
+
+  const formatPrice = (price: number) => {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: "USD",
+      minimumFractionDigits: 0,
+    }).format(price);
+  };
+
+  const now = new Date();
+  const expDate = new Date(quote.expires_at);
+  const daysRemaining = Math.ceil((expDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+  const isExpiringSoon = daysRemaining <= 7 && daysRemaining > 0 && !isExpired;
+
+  return (
+    <Card
+      className={cn(
+        "hover:shadow-md transition-all cursor-pointer group",
+        isExpired && "opacity-60 bg-muted/30",
+        isExpiringSoon && "border-amber-500/50 shadow-amber-500/10"
+      )}
+      onClick={onView}
+    >
+      <CardHeader className="pb-2">
+        <div className="flex items-start justify-between gap-4">
+          <div className="space-y-2 flex-1 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <StageBadge stage={quote.stage} />
+              {quote.is_renewal && (
+                <Badge variant="outline" className="gap-1">
+                  <RefreshCw className="w-3 h-3" />
+                  Renewal
+                </Badge>
+              )}
+              {quote.budget_cycle && (
+                <Badge variant="outline" className="text-xs">
+                  {quote.budget_cycle}
+                </Badge>
+              )}
+            </div>
+            <div>
+              <h3 className="font-semibold text-lg">{quote.quote_number}</h3>
+              <p className="text-sm text-muted-foreground truncate">{product?.name}</p>
+            </div>
+          </div>
+          <div className="text-right shrink-0">
+            <ExpirationBadge
+              expiresAt={quote.expires_at}
+              stage={quote.stage}
+              className="text-sm mb-1"
+            />
+            <span
+              className={cn(
+                "text-2xl font-bold",
+                isExpired ? "text-muted-foreground line-through" : "text-primary"
+              )}
+            >
+              {formatPrice(quote.total_amount)}
+            </span>
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-4 text-sm text-muted-foreground">
+            <div className="flex items-center gap-1.5">
+              <Calendar className="w-4 h-4" />
+              <span>Created {formatDate(quote.created_at)}</span>
+            </div>
+            <Badge className={tier.className}>{tier.label}</Badge>
+          </div>
+          <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={(e) => {
+                e.stopPropagation();
+                onView();
+              }}
+            >
+              <Eye className="w-4 h-4 mr-1" />
+              View
+            </Button>
+            <StageChangeDropdown
+              currentStage={quote.stage}
+              onStageChange={onStageChange}
+            />
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-destructive hover:text-destructive hover:bg-destructive/10"
+              onClick={onDelete}
+            >
+              <Trash2 className="w-4 h-4" />
+            </Button>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+};

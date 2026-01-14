@@ -24,8 +24,17 @@ import {
   HardDrive,
   Monitor,
   Wifi,
+  RefreshCw,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import {
+  QuoteStage,
+  StageBadge,
+  ExpirationBadge,
+  StageChangeDropdown,
+  StageTimeline,
+  StageHistoryEntry,
+} from "./QuoteLifecycle";
 
 interface QuoteProduct {
   name: string;
@@ -47,6 +56,10 @@ interface Quote {
   notes: string | null;
   created_at: string;
   expires_at: string;
+  stage: QuoteStage;
+  stage_history: StageHistoryEntry[];
+  is_renewal?: boolean;
+  budget_cycle?: string | null;
 }
 
 interface QuoteDetailModalProps {
@@ -54,6 +67,8 @@ interface QuoteDetailModalProps {
   open: boolean;
   onClose: () => void;
   onGenerateBusinessCase: (quote: Quote) => void;
+  onStageChange?: (stage: QuoteStage, note?: string) => void;
+  onRequestNewQuote?: (quote: Quote) => void;
 }
 
 const tierConfig: Record<string, { label: string; className: string }> = {
@@ -71,25 +86,6 @@ const tierConfig: Record<string, { label: string; className: string }> = {
   },
 };
 
-const statusConfig: Record<string, { label: string; className: string }> = {
-  draft: {
-    label: "Draft",
-    className: "bg-muted text-muted-foreground",
-  },
-  pending: {
-    label: "Pending",
-    className: "bg-yellow-500/10 text-yellow-600 border-yellow-500/20",
-  },
-  approved: {
-    label: "Approved",
-    className: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20",
-  },
-  purchased: {
-    label: "Purchased",
-    className: "bg-blue-500/10 text-blue-600 border-blue-500/20",
-  },
-};
-
 const getSpecIcon = (key: string) => {
   const keyLower = key.toLowerCase();
   if (keyLower.includes("processor") || keyLower.includes("cpu")) return Cpu;
@@ -104,10 +100,14 @@ export const QuoteDetailModal = ({
   open,
   onClose,
   onGenerateBusinessCase,
+  onStageChange,
+  onRequestNewQuote,
 }: QuoteDetailModalProps) => {
   const { toast } = useToast();
 
   if (!quote) return null;
+
+  const isExpired = quote.stage === "expired";
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString("en-US", {
@@ -147,20 +147,34 @@ export const QuoteDetailModal = ({
   };
 
   const handlePurchase = () => {
-    toast({
-      title: "Coming Soon",
-      description: "Purchase workflow will be available shortly.",
-    });
+    if (onStageChange && quote.stage !== "procure") {
+      onStageChange("procure", "Submitted for purchase");
+    } else {
+      toast({
+        title: "Coming Soon",
+        description: "Purchase workflow will be available shortly.",
+      });
+    }
   };
-
-  const status = statusConfig[quote.status] || statusConfig.draft;
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="max-w-4xl max-h-[90vh] p-0 overflow-hidden">
         <DialogHeader className="p-6 pb-0">
           <div className="flex items-start justify-between">
-            <div className="space-y-1">
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                <StageBadge stage={quote.stage} size="lg" />
+                {quote.is_renewal && (
+                  <Badge variant="outline" className="gap-1">
+                    <RefreshCw className="w-3 h-3" />
+                    Renewal
+                  </Badge>
+                )}
+                {quote.budget_cycle && (
+                  <Badge variant="outline">{quote.budget_cycle}</Badge>
+                )}
+              </div>
               <DialogTitle className="text-2xl">{quote.quote_number}</DialogTitle>
               <div className="flex items-center gap-2 flex-wrap">
                 {quote.products[0] && (
@@ -168,7 +182,6 @@ export const QuoteDetailModal = ({
                     {tierConfig[quote.products[0].tier]?.label || quote.products[0].tier}
                   </Badge>
                 )}
-                <Badge className={status.className}>{status.label}</Badge>
               </div>
             </div>
             <Button variant="ghost" size="icon" onClick={onClose}>
@@ -194,9 +207,13 @@ export const QuoteDetailModal = ({
                 <CardContent className="p-4">
                   <div className="flex items-center gap-2 text-muted-foreground mb-1">
                     <Calendar className="w-4 h-4" />
-                    <span className="text-xs">Expires</span>
+                    <span className="text-xs">Expiration</span>
                   </div>
-                  <p className="font-medium">{formatDate(quote.expires_at)}</p>
+                  <ExpirationBadge
+                    expiresAt={quote.expires_at}
+                    stage={quote.stage}
+                    className="text-sm font-medium"
+                  />
                 </CardContent>
               </Card>
               <Card>
@@ -208,16 +225,28 @@ export const QuoteDetailModal = ({
                   <p className="font-medium">{quote.products.length} item{quote.products.length !== 1 ? "s" : ""}</p>
                 </CardContent>
               </Card>
-              <Card className="bg-primary/5 border-primary/20">
+              <Card className={isExpired ? "bg-muted/30" : "bg-primary/5 border-primary/20"}>
                 <CardContent className="p-4">
-                  <div className="flex items-center gap-2 text-primary mb-1">
+                  <div className={`flex items-center gap-2 mb-1 ${isExpired ? "text-muted-foreground" : "text-primary"}`}>
                     <DollarSign className="w-4 h-4" />
                     <span className="text-xs">Total</span>
                   </div>
-                  <p className="font-bold text-xl text-primary">{formatPrice(quote.total_amount)}</p>
+                  <p className={`font-bold text-xl ${isExpired ? "text-muted-foreground line-through" : "text-primary"}`}>
+                    {formatPrice(quote.total_amount)}
+                  </p>
                 </CardContent>
               </Card>
             </div>
+
+            {/* Stage Timeline */}
+            <Card>
+              <CardContent className="p-4">
+                <StageTimeline
+                  stageHistory={quote.stage_history || []}
+                  currentStage={quote.stage}
+                />
+              </CardContent>
+            </Card>
 
             {/* Products */}
             <div>
@@ -249,7 +278,7 @@ export const QuoteDetailModal = ({
                           </div>
                           <div className="flex items-center gap-4">
                             <Badge className={tier.className}>{tier.label}</Badge>
-                            <span className="font-bold text-primary">
+                            <span className={`font-bold ${isExpired ? "text-muted-foreground" : "text-primary"}`}>
                               {formatPrice(product.price)}
                             </span>
                           </div>
@@ -308,7 +337,9 @@ export const QuoteDetailModal = ({
                               </div>
                               <div className="flex justify-between font-bold">
                                 <span>Line Total</span>
-                                <span className="text-primary">{formatPrice(product.price * quantity)}</span>
+                                <span className={isExpired ? "text-muted-foreground" : "text-primary"}>
+                                  {formatPrice(product.price * quantity)}
+                                </span>
                               </div>
                             </div>
                           </div>
@@ -341,7 +372,9 @@ export const QuoteDetailModal = ({
                 <Separator />
                 <div className="flex justify-between font-bold text-lg">
                   <span>Total</span>
-                  <span className="text-primary">{formatPrice(quote.total_amount)}</span>
+                  <span className={isExpired ? "text-muted-foreground line-through" : "text-primary"}>
+                    {formatPrice(quote.total_amount)}
+                  </span>
                 </div>
               </CardContent>
             </Card>
@@ -361,27 +394,49 @@ export const QuoteDetailModal = ({
         </ScrollArea>
 
         {/* Action Buttons */}
-        <div className="border-t p-4 flex flex-wrap gap-2 justify-end bg-muted/30">
-          <Button variant="outline" size="sm" onClick={handleEditQuote}>
-            <Edit className="w-4 h-4 mr-2" />
-            Edit Quote
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => onGenerateBusinessCase(quote)}>
-            <FileText className="w-4 h-4 mr-2" />
-            Generate Business Case
-          </Button>
-          <Button variant="outline" size="sm" onClick={handleDownloadPDF}>
-            <Download className="w-4 h-4 mr-2" />
-            Download PDF
-          </Button>
-          <Button variant="outline" size="sm" onClick={handleEmailQuote}>
-            <Mail className="w-4 h-4 mr-2" />
-            Email Quote
-          </Button>
-          <Button size="sm" className="bg-gradient-hero" onClick={handlePurchase}>
-            <ShoppingCart className="w-4 h-4 mr-2" />
-            Submit for Approval
-          </Button>
+        <div className="border-t p-4 flex flex-wrap gap-2 justify-between bg-muted/30">
+          <div className="flex gap-2">
+            {onStageChange && !isExpired && (
+              <StageChangeDropdown
+                currentStage={quote.stage}
+                onStageChange={onStageChange}
+              />
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {isExpired ? (
+              <Button
+                className="bg-gradient-hero"
+                onClick={() => onRequestNewQuote?.(quote)}
+              >
+                <RefreshCw className="w-4 h-4 mr-2" />
+                Request New Quote
+              </Button>
+            ) : (
+              <>
+                <Button variant="outline" size="sm" onClick={handleEditQuote}>
+                  <Edit className="w-4 h-4 mr-2" />
+                  Edit Quote
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => onGenerateBusinessCase(quote)}>
+                  <FileText className="w-4 h-4 mr-2" />
+                  Generate Business Case
+                </Button>
+                <Button variant="outline" size="sm" onClick={handleDownloadPDF}>
+                  <Download className="w-4 h-4 mr-2" />
+                  Download PDF
+                </Button>
+                <Button variant="outline" size="sm" onClick={handleEmailQuote}>
+                  <Mail className="w-4 h-4 mr-2" />
+                  Email Quote
+                </Button>
+                <Button size="sm" className="bg-gradient-hero" onClick={handlePurchase}>
+                  <ShoppingCart className="w-4 h-4 mr-2" />
+                  Submit for Approval
+                </Button>
+              </>
+            )}
+          </div>
         </div>
       </DialogContent>
     </Dialog>

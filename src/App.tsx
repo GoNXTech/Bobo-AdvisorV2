@@ -9,6 +9,7 @@ import Dashboard from "./pages/Dashboard";
 import Marketplace from "./pages/Marketplace";
 import Quotes from "./pages/Quotes";
 import BusinessCases from "./pages/BusinessCases";
+import Projects from "./pages/Projects";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -26,6 +27,7 @@ const App = () => (
           <Route path="/marketplace" element={<Marketplace />} />
           <Route path="/quotes" element={<Quotes />} />
           <Route path="/business-cases" element={<BusinessCases />} />
+          <Route path="/projects" element={<Projects />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>

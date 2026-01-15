@@ -1,0 +1,360 @@
+import { useEffect, useState, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
+import { Header } from "@/components/Header";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { ProjectCard, Project } from "@/components/ProjectCard";
+import { CreateProjectModal } from "@/components/CreateProjectModal";
+import { ProjectDetailModal } from "@/components/ProjectDetailModal";
+import { ProjectStatus, projectStatusConfig } from "@/components/ProjectStatusBadge";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import {
+  Plus,
+  Search,
+  FolderKanban,
+  Loader2,
+} from "lucide-react";
+
+type StatusFilter = "all" | "active" | "pending_approval" | "completed";
+type SortOption = "updated" | "created" | "cost" | "target_date";
+
+const DEPARTMENTS = [
+  "All Departments",
+  "IT",
+  "Sales",
+  "Marketing",
+  "Engineering",
+  "Finance",
+  "Operations",
+  "HR",
+  "Executive",
+];
+
+const Projects = () => {
+  const navigate = useNavigate();
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [departmentFilter, setDepartmentFilter] = useState("All Departments");
+  const [sortBy, setSortBy] = useState<SortOption>("updated");
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [selectedProject, setSelectedProject] = useState<Project | null>(null);
+
+  useEffect(() => {
+    checkUserAndFetchProjects();
+  }, []);
+
+  const checkUserAndFetchProjects = async () => {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+
+    if (!session) {
+      navigate("/auth");
+      return;
+    }
+
+    await fetchProjects();
+  };
+
+  const fetchProjects = async () => {
+    setIsLoading(true);
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (!session) return;
+
+      // Fetch projects
+      const { data: projectsData, error: projectsError } = await supabase
+        .from("projects")
+        .select("*")
+        .eq("user_id", session.user.id)
+        .order("updated_at", { ascending: false });
+
+      if (projectsError) throw projectsError;
+
+      // Fetch conversation and quote counts for each project
+      const projectsWithCounts = await Promise.all(
+        (projectsData || []).map(async (project) => {
+          const [convResult, quoteResult] = await Promise.all([
+            supabase
+              .from("conversations")
+              .select("id", { count: "exact", head: true })
+              .eq("project_id", project.id),
+            supabase
+              .from("quotes")
+              .select("id, total_amount", { count: "exact" })
+              .eq("project_id", project.id),
+          ]);
+
+          const totalCost = (quoteResult.data || []).reduce(
+            (sum, q) => sum + (q.total_amount || 0),
+            0
+          );
+
+          return {
+            ...project,
+            status: project.status as ProjectStatus,
+            conversation_count: convResult.count || 0,
+            quote_count: quoteResult.count || 0,
+            total_cost: totalCost,
+          };
+        })
+      );
+
+      setProjects(projectsWithCounts);
+    } catch (error: any) {
+      console.error("Error fetching projects:", error);
+      toast.error("Failed to load projects");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleDeleteProject = async (projectId: string) => {
+    if (!confirm("Are you sure you want to delete this project? This will unlink all conversations and quotes.")) {
+      return;
+    }
+
+    try {
+      const { error } = await supabase
+        .from("projects")
+        .delete()
+        .eq("id", projectId);
+
+      if (error) throw error;
+
+      toast.success("Project deleted");
+      setProjects(projects.filter((p) => p.id !== projectId));
+    } catch (error: any) {
+      console.error("Error deleting project:", error);
+      toast.error("Failed to delete project");
+    }
+  };
+
+  // Filtering and sorting
+  const filteredAndSortedProjects = useMemo(() => {
+    let result = [...projects];
+
+    // Search filter
+    if (searchQuery) {
+      const query = searchQuery.toLowerCase();
+      result = result.filter(
+        (p) =>
+          p.name.toLowerCase().includes(query) ||
+          p.description?.toLowerCase().includes(query) ||
+          p.tags?.some((t) => t.toLowerCase().includes(query))
+      );
+    }
+
+    // Status filter
+    if (statusFilter !== "all") {
+      if (statusFilter === "active") {
+        result = result.filter((p) =>
+          ["planning", "in_progress", "approved", "procuring"].includes(p.status)
+        );
+      } else if (statusFilter === "pending_approval") {
+        result = result.filter((p) => p.status === "pending_approval");
+      } else if (statusFilter === "completed") {
+        result = result.filter((p) => p.status === "completed");
+      }
+    }
+
+    // Department filter
+    if (departmentFilter !== "All Departments") {
+      result = result.filter((p) => p.department === departmentFilter);
+    }
+
+    // Sorting
+    result.sort((a, b) => {
+      switch (sortBy) {
+        case "updated":
+          return new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime();
+        case "created":
+          return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+        case "cost":
+          return (b.total_cost || 0) - (a.total_cost || 0);
+        case "target_date":
+          if (!a.target_date) return 1;
+          if (!b.target_date) return -1;
+          return new Date(a.target_date).getTime() - new Date(b.target_date).getTime();
+        default:
+          return 0;
+      }
+    });
+
+    return result;
+  }, [projects, searchQuery, statusFilter, departmentFilter, sortBy]);
+
+  // Status counts for filter badges
+  const statusCounts = useMemo(() => {
+    const active = projects.filter((p) =>
+      ["planning", "in_progress", "approved", "procuring"].includes(p.status)
+    ).length;
+    const pendingApproval = projects.filter((p) => p.status === "pending_approval").length;
+    const completed = projects.filter((p) => p.status === "completed").length;
+    return { all: projects.length, active, pending_approval: pendingApproval, completed };
+  }, [projects]);
+
+  return (
+    <div className="min-h-screen bg-background">
+      <Header />
+
+      <div className="container mx-auto px-4 py-8">
+        <div className="max-w-6xl mx-auto space-y-6">
+          {/* Header */}
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div>
+              <h1 className="text-3xl font-bold flex items-center gap-3">
+                <FolderKanban className="h-8 w-8 text-primary" />
+                Projects
+              </h1>
+              <p className="text-muted-foreground mt-1">
+                Organize your conversations and quotes into cohesive projects
+              </p>
+            </div>
+            <Button onClick={() => setShowCreateModal(true)} className="gap-2">
+              <Plus className="h-4 w-4" />
+              New Project
+            </Button>
+          </div>
+
+          {/* Filters */}
+          <div className="flex flex-col md:flex-row gap-4">
+            {/* Search */}
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search projects..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-10"
+              />
+            </div>
+
+            {/* Status Filter */}
+            <div className="flex gap-2 overflow-x-auto pb-2 md:pb-0">
+              {[
+                { value: "all", label: "All", count: statusCounts.all },
+                { value: "active", label: "Active", count: statusCounts.active },
+                { value: "pending_approval", label: "Pending Approval", count: statusCounts.pending_approval },
+                { value: "completed", label: "Completed", count: statusCounts.completed },
+              ].map((filter) => (
+                <Button
+                  key={filter.value}
+                  variant={statusFilter === filter.value ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setStatusFilter(filter.value as StatusFilter)}
+                  className="whitespace-nowrap"
+                >
+                  {filter.label}
+                  <Badge
+                    variant="secondary"
+                    className="ml-2 bg-background/50"
+                  >
+                    {filter.count}
+                  </Badge>
+                </Button>
+              ))}
+            </div>
+          </div>
+
+          {/* Additional Filters */}
+          <div className="flex gap-4">
+            <Select value={departmentFilter} onValueChange={setDepartmentFilter}>
+              <SelectTrigger className="w-[180px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {DEPARTMENTS.map((dept) => (
+                  <SelectItem key={dept} value={dept}>
+                    {dept}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortOption)}>
+              <SelectTrigger className="w-[180px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="updated">Recently Updated</SelectItem>
+                <SelectItem value="created">Recently Created</SelectItem>
+                <SelectItem value="cost">Total Cost</SelectItem>
+                <SelectItem value="target_date">Target Date</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Projects Grid */}
+          {isLoading ? (
+            <div className="flex items-center justify-center py-12">
+              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            </div>
+          ) : filteredAndSortedProjects.length === 0 ? (
+            <Card className="border-none shadow-soft">
+              <CardContent className="p-12 text-center">
+                <FolderKanban className="h-16 w-16 mx-auto mb-4 text-muted-foreground" />
+                <h3 className="text-xl font-semibold mb-2">
+                  {projects.length === 0 ? "No projects yet" : "No projects match your filters"}
+                </h3>
+                <p className="text-muted-foreground mb-6">
+                  {projects.length === 0
+                    ? "Create your first project to organize related conversations and quotes."
+                    : "Try adjusting your search or filters."}
+                </p>
+                {projects.length === 0 && (
+                  <Button onClick={() => setShowCreateModal(true)} className="gap-2">
+                    <Plus className="h-4 w-4" />
+                    Create Your First Project
+                  </Button>
+                )}
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {filteredAndSortedProjects.map((project) => (
+                <ProjectCard
+                  key={project.id}
+                  project={project}
+                  onView={setSelectedProject}
+                  onDelete={handleDeleteProject}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Modals */}
+      <CreateProjectModal
+        open={showCreateModal}
+        onOpenChange={setShowCreateModal}
+        onProjectCreated={fetchProjects}
+      />
+
+      <ProjectDetailModal
+        project={selectedProject}
+        open={!!selectedProject}
+        onOpenChange={(open) => !open && setSelectedProject(null)}
+        onProjectUpdated={fetchProjects}
+      />
+    </div>
+  );
+};
+
+export default Projects;

@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Header } from "@/components/Header";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { MessageSquare, FileText, ShoppingBag, User, Calculator } from "lucide-react";
+import { MessageSquare, FileText, User, Calculator, FolderKanban } from "lucide-react";
 import { BoBoChat } from "@/components/BoBoChat";
 
 const Dashboard = () => {
@@ -12,6 +12,7 @@ const Dashboard = () => {
   const [profile, setProfile] = useState<any>(null);
   const [quoteCount, setQuoteCount] = useState(0);
   const [businessCaseCount, setBusinessCaseCount] = useState(0);
+  const [projectCount, setProjectCount] = useState(0);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -28,8 +29,8 @@ const Dashboard = () => {
       return;
     }
 
-    // Fetch user profile, quote count, and business case count in parallel
-    const [profileResult, quotesResult, businessCasesResult] = await Promise.all([
+    // Fetch user profile, quote count, business case count, and project count in parallel
+    const [profileResult, quotesResult, businessCasesResult, projectsResult] = await Promise.all([
       supabase
         .from("profiles")
         .select("*")
@@ -43,11 +44,16 @@ const Dashboard = () => {
         .from("business_cases")
         .select("id", { count: "exact", head: true })
         .eq("user_id", session.user.id),
+      supabase
+        .from("projects")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", session.user.id),
     ]);
 
     setProfile(profileResult.data);
     setQuoteCount(quotesResult.count || 0);
     setBusinessCaseCount(businessCasesResult.count || 0);
+    setProjectCount(projectsResult.count || 0);
   };
 
   return (
@@ -94,6 +100,23 @@ const Dashboard = () => {
                   <h3 className="font-semibold">View My Quotes</h3>
                   <p className="text-sm text-muted-foreground">
                     {quoteCount} saved quote{quoteCount !== 1 ? "s" : ""}
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card
+              className="border-none shadow-soft hover:shadow-medium transition-all cursor-pointer group"
+              onClick={() => navigate("/projects")}
+            >
+              <CardContent className="p-6 space-y-3">
+                <div className="w-12 h-12 bg-violet-500/10 rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <FolderKanban className="w-6 h-6 text-violet-600" />
+                </div>
+                <div>
+                  <h3 className="font-semibold">Projects</h3>
+                  <p className="text-sm text-muted-foreground">
+                    {projectCount} project{projectCount !== 1 ? "s" : ""}
                   </p>
                 </div>
               </CardContent>

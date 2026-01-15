@@ -25,6 +25,7 @@ export type Database = {
           payback_period: number | null
           pdf_url: string | null
           productivity_improvements: string | null
+          project_id: string | null
           project_name: string
           proposed_solution: string | null
           related_quote_id: string | null
@@ -45,6 +46,7 @@ export type Database = {
           payback_period?: number | null
           pdf_url?: string | null
           productivity_improvements?: string | null
+          project_id?: string | null
           project_name: string
           proposed_solution?: string | null
           related_quote_id?: string | null
@@ -65,6 +67,7 @@ export type Database = {
           payback_period?: number | null
           pdf_url?: string | null
           productivity_improvements?: string | null
+          project_id?: string | null
           project_name?: string
           proposed_solution?: string | null
           related_quote_id?: string | null
@@ -76,6 +79,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "business_cases_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "business_cases_related_quote_id_fkey"
             columns: ["related_quote_id"]
@@ -91,6 +101,7 @@ export type Database = {
           created_at: string | null
           id: string
           messages: Json
+          project_id: string | null
           updated_at: string | null
           user_id: string
         }
@@ -99,6 +110,7 @@ export type Database = {
           created_at?: string | null
           id?: string
           messages?: Json
+          project_id?: string | null
           updated_at?: string | null
           user_id: string
         }
@@ -107,10 +119,18 @@ export type Database = {
           created_at?: string | null
           id?: string
           messages?: Json
+          project_id?: string | null
           updated_at?: string | null
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "conversations_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "conversations_user_id_fkey"
             columns: ["user_id"]
@@ -207,6 +227,51 @@ export type Database = {
         }
         Relationships: []
       }
+      projects: {
+        Row: {
+          budget_allocated: number | null
+          created_at: string
+          department: string | null
+          description: string | null
+          id: string
+          name: string
+          status: string
+          status_history: Json
+          tags: string[] | null
+          target_date: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          budget_allocated?: number | null
+          created_at?: string
+          department?: string | null
+          description?: string | null
+          id?: string
+          name: string
+          status?: string
+          status_history?: Json
+          tags?: string[] | null
+          target_date?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          budget_allocated?: number | null
+          created_at?: string
+          department?: string | null
+          description?: string | null
+          id?: string
+          name?: string
+          status?: string
+          status_history?: Json
+          tags?: string[] | null
+          target_date?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       quotes: {
         Row: {
           budget_cycle: string | null
@@ -219,6 +284,7 @@ export type Database = {
           notes: string | null
           original_quote_id: string | null
           products: Json
+          project_id: string | null
           quote_number: string
           renewal_date: string | null
           stage: string
@@ -239,6 +305,7 @@ export type Database = {
           notes?: string | null
           original_quote_id?: string | null
           products: Json
+          project_id?: string | null
           quote_number: string
           renewal_date?: string | null
           stage?: string
@@ -259,6 +326,7 @@ export type Database = {
           notes?: string | null
           original_quote_id?: string | null
           products?: Json
+          project_id?: string | null
           quote_number?: string
           renewal_date?: string | null
           stage?: string
@@ -274,6 +342,13 @@ export type Database = {
             columns: ["original_quote_id"]
             isOneToOne: false
             referencedRelation: "quotes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quotes_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
             referencedColumns: ["id"]
           },
           {

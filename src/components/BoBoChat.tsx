@@ -1,18 +1,37 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { X, Send, Bot, User as UserIcon, Loader2, LayoutGrid, Plus } from "lucide-react";
+import { X, Send, Bot, User as UserIcon, Loader2, LayoutGrid } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { QuoteOptionsView, QuoteOption, QuoteSummary } from "@/components/QuoteOptionsView";
-import { parseQuoteOptions, shouldShowQuoteOptions } from "@/lib/parseQuoteOptions";
+import { parseQuoteOptions } from "@/lib/parseQuoteOptions";
 import { ChatHistorySidebar, Conversation, Message } from "@/components/ChatHistorySidebar";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
+import { useNavigate } from "react-router-dom";
+import {
+  ProjectContextBanner,
+  ProjectContextProject,
+  ProjectContextStats,
+} from "@/components/ProjectContextBanner";
 
 interface BoBoChatProps {
   onClose: () => void;
 }
+
+type ProjectMatch = ProjectContextProject & {
+  score: number;
+};
 
 const INITIAL_MESSAGE: Message = {
   role: "assistant",
@@ -20,7 +39,74 @@ const INITIAL_MESSAGE: Message = {
     "Hi! I'm BoBo, your AI technology advisor. I'm here to help you find the perfect technology solutions for your business. What are you looking for today?",
 };
 
+const normalize = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+const levenshtein = (aRaw: string, bRaw: string) => {
+  const a = normalize(aRaw);
+  const b = normalize(bRaw);
+  if (!a) return b.length;
+  if (!b) return a.length;
+
+  const dp = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
+  for (let i = 0; i <= a.length; i++) dp[i][0] = i;
+  for (let j = 0; j <= b.length; j++) dp[0][j] = j;
+
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      dp[i][j] = Math.min(
+        dp[i - 1][j] + 1,
+        dp[i][j - 1] + 1,
+        dp[i - 1][j - 1] + cost
+      );
+    }
+  }
+
+  return dp[a.length][b.length];
+};
+
+const scoreProjectName = (query: string, projectName: string) => {
+  const q = normalize(query);
+  const p = normalize(projectName);
+  if (!q || !p) return 0;
+  if (q === p) return 100;
+  if (p.includes(q)) return 85;
+  if (q.includes(p)) return 80;
+
+  const distance = levenshtein(q, p);
+  const maxLen = Math.max(q.length, p.length);
+  const similarity = maxLen === 0 ? 0 : 1 - distance / maxLen;
+  return Math.round(similarity * 75);
+};
+
+const extractProjectName = (message: string): string | null => {
+  const msg = message.trim();
+
+  // Prefer explicit "project called/named X" patterns.
+  const explicit = msg.match(/project\s+(?:called|named)\s+["']?(.+?)["']?$/i);
+  if (explicit?.[1]) return explicit[1].trim();
+
+  // "add/save/link/include/put ... to/in X" patterns.
+  const toIn = msg.match(
+    /\b(?:add|save|link|include|put|move)\b[\s\S]*?\b(?:to|in|into)\b\s+["']?(.+?)["']?$/i
+  );
+  if (toIn?.[1] && toIn[1].length >= 3) return toIn[1].trim();
+
+  // Generic "to my project X".
+  const myProject = msg.match(/to\s+my\s+project\s+["']?(.+?)["']?$/i);
+  if (myProject?.[1]) return myProject[1].trim();
+
+  return null;
+};
+
 export const BoBoChat = ({ onClose }: BoBoChatProps) => {
+  const navigate = useNavigate();
+
   const [messages, setMessages] = useState<Message[]>([INITIAL_MESSAGE]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -28,6 +114,15 @@ export const BoBoChat = ({ onClose }: BoBoChatProps) => {
   const [quoteSummary, setQuoteSummary] = useState<QuoteSummary | null>(null);
   const [currentConversationId, setCurrentConversationId] = useState<string | null>(null);
   const [conversations, setConversations] = useState<Conversation[]>([]);
+
+  const [currentProject, setCurrentProject] = useState<ProjectContextProject | null>(null);
+  const [currentProjectStats, setCurrentProjectStats] = useState<ProjectContextStats | null>(null);
+
+  const [projectLinkDialogOpen, setProjectLinkDialogOpen] = useState(false);
+  const [projectLinkQuery, setProjectLinkQuery] = useState<string>("");
+  const [projectLinkMatches, setProjectLinkMatches] = useState<ProjectMatch[]>([]);
+  const [pendingSendAfterLink, setPendingSendAfterLink] = useState(false);
+
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
   const autoSaveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -51,19 +146,13 @@ export const BoBoChat = ({ onClose }: BoBoChatProps) => {
   // Auto-save conversation when messages change (debounced)
   useEffect(() => {
     if (messages.length > 1) {
-      // Clear any existing timeout
-      if (autoSaveTimeoutRef.current) {
-        clearTimeout(autoSaveTimeoutRef.current);
-      }
-      // Debounce auto-save by 2 seconds
+      if (autoSaveTimeoutRef.current) clearTimeout(autoSaveTimeoutRef.current);
       autoSaveTimeoutRef.current = setTimeout(() => {
         saveConversation();
       }, 2000);
     }
     return () => {
-      if (autoSaveTimeoutRef.current) {
-        clearTimeout(autoSaveTimeoutRef.current);
-      }
+      if (autoSaveTimeoutRef.current) clearTimeout(autoSaveTimeoutRef.current);
     };
   }, [messages]);
 
@@ -72,8 +161,77 @@ export const BoBoChat = ({ onClose }: BoBoChatProps) => {
     loadMostRecentConversation();
   }, []);
 
+  const hasQuoteOptions = useMemo(
+    () => !!quoteSummary && quoteSummary.recommendations.length >= 2,
+    [quoteSummary]
+  );
+
+  const fetchProjectStats = async (projectId: string) => {
+    const [{ count: convCount }, quotesResult, projectResult] = await Promise.all([
+      supabase
+        .from("conversations")
+        .select("id", { count: "exact", head: true })
+        .eq("project_id", projectId),
+      supabase
+        .from("quotes")
+        .select("id,total_amount", { count: "exact" })
+        .eq("project_id", projectId),
+      supabase.from("projects").select("budget_allocated").eq("id", projectId).single(),
+    ]);
+
+    const totalCost = (quotesResult.data || []).reduce(
+      (sum, q) => sum + (q.total_amount || 0),
+      0
+    );
+
+    return {
+      conversationCount: convCount || 0,
+      quoteCount: quotesResult.count || 0,
+      totalCost,
+      budgetAllocated: projectResult.data?.budget_allocated ?? null,
+    } satisfies ProjectContextStats;
+  };
+
+  const hydrateProjectContextFromConversation = async (conversationId: string) => {
+    const { data: conv } = await supabase
+      .from("conversations")
+      .select("project_id")
+      .eq("id", conversationId)
+      .maybeSingle();
+
+    if (!conv?.project_id) {
+      setCurrentProject(null);
+      setCurrentProjectStats(null);
+      return;
+    }
+
+    const { data: proj } = await supabase
+      .from("projects")
+      .select("id,name,status,budget_allocated")
+      .eq("id", conv.project_id)
+      .maybeSingle();
+
+    if (!proj) {
+      setCurrentProject(null);
+      setCurrentProjectStats(null);
+      return;
+    }
+
+    setCurrentProject({
+      id: proj.id,
+      name: proj.name,
+      status: proj.status,
+      budget_allocated: proj.budget_allocated,
+    });
+
+    const stats = await fetchProjectStats(proj.id);
+    setCurrentProjectStats(stats);
+  };
+
   const loadMostRecentConversation = async () => {
-    const { data: { session } } = await supabase.auth.getSession();
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
     if (!session) return;
 
     const { data, error } = await supabase
@@ -89,17 +247,19 @@ export const BoBoChat = ({ onClose }: BoBoChatProps) => {
       if (parsedMessages.length > 1) {
         setCurrentConversationId(conv.id);
         setMessages(parsedMessages);
+        await hydrateProjectContextFromConversation(conv.id);
       }
     }
   };
 
   const saveConversation = async () => {
-    const { data: { session } } = await supabase.auth.getSession();
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
     if (!session || messages.length <= 1) return;
 
     try {
       if (currentConversationId) {
-        // Update existing conversation
         await supabase
           .from("conversations")
           .update({
@@ -108,7 +268,6 @@ export const BoBoChat = ({ onClose }: BoBoChatProps) => {
           })
           .eq("id", currentConversationId);
       } else {
-        // Create new conversation
         const { data, error } = await supabase
           .from("conversations")
           .insert({
@@ -127,54 +286,112 @@ export const BoBoChat = ({ onClose }: BoBoChatProps) => {
     }
   };
 
-  const handleNewChat = async () => {
-    // Save current conversation first
-    if (messages.length > 1) {
-      await saveConversation();
-    }
-    // Reset to new chat
-    setMessages([INITIAL_MESSAGE]);
-    setCurrentConversationId(null);
-    setQuoteSummary(null);
-    setShowQuoteView(false);
+  const ensureConversationExists = async (messagesSnapshot: Message[]) => {
+    if (currentConversationId) return currentConversationId;
+
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    if (!session) return null;
+
+    const { data, error } = await supabase
+      .from("conversations")
+      .insert({
+        user_id: session.user.id,
+        messages: messagesSnapshot as unknown as any,
+      })
+      .select("id")
+      .single();
+
+    if (error) return null;
+    setCurrentConversationId(data.id);
+    return data.id;
   };
 
-  const handleSelectConversation = (conversation: Conversation) => {
-    setMessages(conversation.messages);
-    setCurrentConversationId(conversation.id);
-    setShowQuoteView(false);
+  const findProjectMatches = async (query: string) => {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    if (!session) return [];
+
+    const { data, error } = await supabase
+      .from("projects")
+      .select("id,name,status,budget_allocated")
+      .eq("user_id", session.user.id);
+
+    if (error) throw error;
+
+    const matches = (data || [])
+      .map((p) => ({
+        id: p.id,
+        name: p.name,
+        status: p.status,
+        budget_allocated: p.budget_allocated,
+        score: scoreProjectName(query, p.name),
+      }))
+      .filter((m) => m.score >= 55)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 5);
+
+    return matches;
   };
 
-  const handleConversationsLoaded = (loadedConversations: Conversation[]) => {
-    setConversations(loadedConversations);
+  const linkConversationToProject = async (project: ProjectContextProject, conversationId: string) => {
+    await Promise.all([
+      supabase
+        .from("conversations")
+        .update({ project_id: project.id, updated_at: new Date().toISOString() })
+        .eq("id", conversationId),
+      supabase
+        .from("projects")
+        .update({ updated_at: new Date().toISOString() })
+        .eq("id", project.id),
+    ]);
   };
 
-  const handleSend = async () => {
-    if (!input.trim() || loading) return;
+  const unlinkConversationFromProject = async () => {
+    if (!currentConversationId || !currentProject) return;
 
-    const userMessage = input.trim();
-    setInput("");
-    setMessages((prev) => [...prev, { role: "user", content: userMessage }]);
+    await supabase
+      .from("conversations")
+      .update({ project_id: null, updated_at: new Date().toISOString() })
+      .eq("id", currentConversationId);
+
+    setCurrentProject(null);
+    setCurrentProjectStats(null);
+
+    toast({
+      title: "Removed project context",
+      description: "This conversation is no longer linked to a project.",
+    });
+  };
+
+  const sendToAI = async (messagesToSend: Message[]) => {
     setLoading(true);
-
     try {
       const { data, error } = await supabase.functions.invoke("bobo-chat", {
-        body: { messages: [...messages, { role: "user", content: userMessage }] },
+        body: { messages: messagesToSend },
       });
-
       if (error) throw error;
 
-      const newMessages: Message[] = [
-        ...messages,
-        { role: "user", content: userMessage },
+      const nextMessages: Message[] = [
+        ...messagesToSend,
         { role: "assistant", content: data.response },
       ];
-      setMessages(newMessages);
+      setMessages(nextMessages);
 
       // Check if this is a business case response and save it
-      if (data.response.toLowerCase().includes("business case") && 
-          data.response.toLowerCase().includes("roi")) {
-        await saveBusinessCaseFromResponse(data.response, userMessage);
+      if (
+        data.response.toLowerCase().includes("business case") &&
+        data.response.toLowerCase().includes("roi")
+      ) {
+        await saveBusinessCaseFromResponse(data.response, messagesToSend[messagesToSend.length - 1]?.content || "");
+      }
+
+      // If we're in project context, refresh banner stats after AI response (quotes/business cases may have been saved)
+      if (currentProject) {
+        const stats = await fetchProjectStats(currentProject.id);
+        setCurrentProjectStats(stats);
       }
     } catch (error: any) {
       console.error("Chat error:", error);
@@ -188,43 +405,92 @@ export const BoBoChat = ({ onClose }: BoBoChatProps) => {
     }
   };
 
-  const saveBusinessCaseFromResponse = async (response: string, userPrompt: string) => {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) return;
+  const handleNewChat = async () => {
+    if (messages.length > 1) {
+      await saveConversation();
+    }
+    setMessages([INITIAL_MESSAGE]);
+    setCurrentConversationId(null);
+    setQuoteSummary(null);
+    setShowQuoteView(false);
+    setCurrentProject(null);
+    setCurrentProjectStats(null);
+  };
 
-    // Try to extract ROI percentage from response
-    const roiMatch = response.match(/(\d+(?:\.\d+)?)\s*%?\s*(?:ROI|return on investment)/i);
-    const investmentMatch = response.match(/\$?([\d,]+(?:\.\d+)?)\s*(?:investment|cost|price)/i);
-    const savingsMatch = response.match(/\$?([\d,]+(?:\.\d+)?)\s*(?:savings?|annually|per year)/i);
+  const handleSelectConversation = async (conversation: Conversation) => {
+    setMessages(conversation.messages);
+    setCurrentConversationId(conversation.id);
+    setShowQuoteView(false);
+    await hydrateProjectContextFromConversation(conversation.id);
+  };
 
-    const roi = roiMatch ? parseFloat(roiMatch[1]) : 0;
-    const investment = investmentMatch ? parseFloat(investmentMatch[1].replace(/,/g, "")) : 0;
-    const savings = savingsMatch ? parseFloat(savingsMatch[1].replace(/,/g, "")) : 0;
+  const handleConversationsLoaded = (loadedConversations: Conversation[]) => {
+    setConversations(loadedConversations);
+  };
 
-    // Extract project name from user prompt
-    const projectName = userPrompt.length > 50 
-      ? userPrompt.substring(0, 50) + "..." 
-      : userPrompt;
+  const handleSend = async () => {
+    if (!input.trim() || loading) return;
 
-    try {
-      const { error } = await supabase.from("business_cases").insert({
-        user_id: session.user.id,
-        project_name: `Business Case: ${projectName}`,
-        status: "draft",
-        total_investment: investment,
-        annual_savings: savings,
-        roi_percentage: roi,
-        executive_summary: response.substring(0, 1000),
-      });
+    const userMessage = input.trim();
+    setInput("");
 
-      if (!error) {
-        toast({
-          title: "Business case saved!",
-          description: "View it in the Business Cases dashboard.",
-        });
+    const messagesToSend: Message[] = [...messages, { role: "user", content: userMessage }];
+    setMessages(messagesToSend);
+
+    // If user mentions a project and we don't already have project context, resolve it first.
+    if (!currentProject) {
+      const candidateProjectName = extractProjectName(userMessage);
+      if (candidateProjectName) {
+        try {
+          const matches = await findProjectMatches(candidateProjectName);
+          setProjectLinkQuery(candidateProjectName);
+          setProjectLinkMatches(matches);
+          setProjectLinkDialogOpen(true);
+          setPendingSendAfterLink(true);
+          return;
+        } catch (e) {
+          console.error("Project lookup error:", e);
+        }
       }
-    } catch (error) {
-      console.error("Error saving business case:", error);
+    }
+
+    await sendToAI(messagesToSend);
+  };
+
+  const handleConfirmLinkProject = async (project: ProjectMatch) => {
+    setProjectLinkDialogOpen(false);
+
+    const conversationId = await ensureConversationExists(messages);
+    if (!conversationId) {
+      toast({
+        title: "Couldn't link project",
+        description: "Please sign in again and retry.",
+        variant: "destructive",
+      });
+      setPendingSendAfterLink(false);
+      return;
+    }
+
+    await linkConversationToProject(project, conversationId);
+
+    setCurrentProject({
+      id: project.id,
+      name: project.name,
+      status: project.status,
+      budget_allocated: project.budget_allocated,
+    });
+
+    const stats = await fetchProjectStats(project.id);
+    setCurrentProjectStats(stats);
+
+    toast({
+      title: `✓ Conversation added to ${project.name}`,
+      description: "Future quotes and business cases from this chat will be linked automatically.",
+    });
+
+    if (pendingSendAfterLink) {
+      setPendingSendAfterLink(false);
+      await sendToAI(messages);
     }
   };
 
@@ -245,8 +511,10 @@ export const BoBoChat = ({ onClose }: BoBoChatProps) => {
 
   const handleSaveQuote = async (option: QuoteOption) => {
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
       if (!session) {
         toast({
           title: "Sign in required",
@@ -276,14 +544,22 @@ export const BoBoChat = ({ onClose }: BoBoChatProps) => {
         expires_at: expiresAt.toISOString(),
         status: "draft",
         notes: `${option.tier.charAt(0).toUpperCase() + option.tier.slice(1)} tier recommendation from BoBo AI`,
+        project_id: currentProject?.id ?? null,
       });
 
       if (error) throw error;
 
       toast({
         title: "Quote saved!",
-        description: `Quote ${quoteNumber} has been saved to your dashboard.`,
+        description: currentProject
+          ? `Quote ${quoteNumber} added to ${currentProject.name}.`
+          : `Quote ${quoteNumber} has been saved to your dashboard.`,
       });
+
+      if (currentProject) {
+        const stats = await fetchProjectStats(currentProject.id);
+        setCurrentProjectStats(stats);
+      }
     } catch (error: any) {
       console.error("Save quote error:", error);
       toast({
@@ -291,6 +567,50 @@ export const BoBoChat = ({ onClose }: BoBoChatProps) => {
         description: "Failed to save quote. Please try again.",
         variant: "destructive",
       });
+    }
+  };
+
+  const saveBusinessCaseFromResponse = async (response: string, userPrompt: string) => {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    if (!session) return;
+
+    const roiMatch = response.match(/(\d+(?:\.\d+)?)\s*%?\s*(?:ROI|return on investment)/i);
+    const investmentMatch = response.match(/\$?([\d,]+(?:\.\d+)?)\s*(?:investment|cost|price)/i);
+    const savingsMatch = response.match(/\$?([\d,]+(?:\.\d+)?)\s*(?:savings?|annually|per year)/i);
+
+    const roi = roiMatch ? parseFloat(roiMatch[1]) : 0;
+    const investment = investmentMatch ? parseFloat(investmentMatch[1].replace(/,/g, "")) : 0;
+    const savings = savingsMatch ? parseFloat(savingsMatch[1].replace(/,/g, "")) : 0;
+
+    const projectName = userPrompt.length > 50 ? userPrompt.substring(0, 50) + "..." : userPrompt;
+
+    try {
+      const { error } = await supabase.from("business_cases").insert({
+        user_id: session.user.id,
+        project_name: `Business Case: ${projectName}`,
+        status: "draft",
+        total_investment: investment,
+        annual_savings: savings,
+        roi_percentage: roi,
+        executive_summary: response.substring(0, 1000),
+        project_id: currentProject?.id ?? null,
+      });
+
+      if (!error) {
+        toast({
+          title: currentProject ? `✓ Business case added to ${currentProject.name}` : "Business case saved!",
+          description: "View it in the Business Cases dashboard.",
+        });
+
+        if (currentProject) {
+          const stats = await fetchProjectStats(currentProject.id);
+          setCurrentProjectStats(stats);
+        }
+      }
+    } catch (error) {
+      console.error("Error saving business case:", error);
     }
   };
 
@@ -304,14 +624,12 @@ export const BoBoChat = ({ onClose }: BoBoChatProps) => {
 
     setShowQuoteView(false);
     setInput(businessCasePrompt);
-    
+
     toast({
       title: "Business case request ready",
       description: "Click send to generate the business case.",
     });
   };
-
-  const hasQuoteOptions = quoteSummary && quoteSummary.recommendations.length >= 2;
 
   // Show quote options view
   if (showQuoteView && quoteSummary) {
@@ -348,127 +666,180 @@ export const BoBoChat = ({ onClose }: BoBoChatProps) => {
 
   // Show chat view with sidebar
   return (
-    <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <Card className="w-full max-w-5xl h-[700px] flex shadow-strong border-none overflow-hidden">
-        {/* Chat History Sidebar */}
-        <ChatHistorySidebar
-          activeConversationId={currentConversationId}
-          onSelectConversation={handleSelectConversation}
-          onNewChat={handleNewChat}
-          onConversationsLoaded={handleConversationsLoaded}
-        />
+    <>
+      <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <Card className="w-full max-w-5xl h-[700px] flex shadow-strong border-none overflow-hidden">
+          {/* Chat History Sidebar */}
+          <ChatHistorySidebar
+            activeConversationId={currentConversationId}
+            onSelectConversation={handleSelectConversation}
+            onNewChat={handleNewChat}
+            onConversationsLoaded={handleConversationsLoaded}
+          />
 
-        {/* Main Chat Area */}
-        <div className="flex-1 flex flex-col">
-          <CardHeader className="flex-row items-center justify-between space-y-0 pb-4 border-b">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-gradient-hero rounded-full flex items-center justify-center">
-                <Bot className="w-6 h-6 text-white" />
+          {/* Main Chat Area */}
+          <div className="flex-1 flex flex-col">
+            {currentProject && (
+              <ProjectContextBanner
+                project={currentProject}
+                stats={currentProjectStats}
+                onViewProject={() => {
+                  navigate("/projects");
+                  onClose();
+                }}
+                onUnlink={unlinkConversationFromProject}
+              />
+            )}
+
+            <CardHeader className="flex-row items-center justify-between space-y-0 pb-4 border-b">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-gradient-hero rounded-full flex items-center justify-center">
+                  <Bot className="w-6 h-6 text-white" />
+                </div>
+                <div>
+                  <CardTitle>BoBo AI</CardTitle>
+                  <p className="text-sm text-muted-foreground">Your Technology Advisor</p>
+                </div>
               </div>
-              <div>
-                <CardTitle>BoBo AI</CardTitle>
-                <p className="text-sm text-muted-foreground">
-                  Your Technology Advisor
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              {hasQuoteOptions && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleViewQuotes}
-                  className="gap-2"
-                >
-                  <LayoutGrid className="w-4 h-4" />
-                  View Quotes
+              <div className="flex items-center gap-2">
+                {hasQuoteOptions && (
+                  <Button variant="outline" size="sm" onClick={handleViewQuotes} className="gap-2">
+                    <LayoutGrid className="w-4 h-4" />
+                    View Quotes
+                  </Button>
+                )}
+                <Button variant="ghost" size="icon" onClick={onClose}>
+                  <X className="w-5 h-5" />
                 </Button>
-              )}
-              <Button variant="ghost" size="icon" onClick={onClose}>
-                <X className="w-5 h-5" />
-              </Button>
-            </div>
-          </CardHeader>
+              </div>
+            </CardHeader>
 
-          <ScrollArea className="flex-1 p-6">
-            <div className="space-y-4">
-              {messages.map((message, index) => (
-                <div
-                  key={index}
-                  className={`flex gap-3 ${
-                    message.role === "user" ? "justify-end" : "justify-start"
-                  }`}
-                >
-                  {message.role === "assistant" && (
-                    <div className="w-8 h-8 bg-gradient-hero rounded-full flex items-center justify-center flex-shrink-0">
+            <ScrollArea className="flex-1 p-6">
+              <div className="space-y-4">
+                {messages.map((message, index) => (
+                  <div
+                    key={index}
+                    className={`flex gap-3 ${message.role === "user" ? "justify-end" : "justify-start"}`}
+                  >
+                    {message.role === "assistant" && (
+                      <div className="w-8 h-8 bg-gradient-hero rounded-full flex items-center justify-center flex-shrink-0">
+                        <Bot className="w-5 h-5 text-white" />
+                      </div>
+                    )}
+                    <div
+                      className={`max-w-[80%] rounded-lg p-4 ${
+                        message.role === "user"
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-muted"
+                      }`}
+                    >
+                      <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+                    </div>
+                    {message.role === "user" && (
+                      <div className="w-8 h-8 bg-accent rounded-full flex items-center justify-center flex-shrink-0">
+                        <UserIcon className="w-5 h-5 text-white" />
+                      </div>
+                    )}
+                  </div>
+                ))}
+                {loading && (
+                  <div className="flex gap-3 justify-start">
+                    <div className="w-8 h-8 bg-gradient-hero rounded-full flex items-center justify-center">
                       <Bot className="w-5 h-5 text-white" />
                     </div>
-                  )}
-                  <div
-                    className={`max-w-[80%] rounded-lg p-4 ${
-                      message.role === "user"
-                        ? "bg-primary text-primary-foreground"
-                        : "bg-muted"
-                    }`}
-                  >
-                    <p className="text-sm whitespace-pre-wrap">{message.content}</p>
-                  </div>
-                  {message.role === "user" && (
-                    <div className="w-8 h-8 bg-accent rounded-full flex items-center justify-center flex-shrink-0">
-                      <UserIcon className="w-5 h-5 text-white" />
+                    <div className="bg-muted rounded-lg p-4">
+                      <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
                     </div>
-                  )}
-                </div>
-              ))}
-              {loading && (
-                <div className="flex gap-3 justify-start">
-                  <div className="w-8 h-8 bg-gradient-hero rounded-full flex items-center justify-center">
-                    <Bot className="w-5 h-5 text-white" />
                   </div>
-                  <div className="bg-muted rounded-lg p-4">
-                    <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
-                  </div>
-                </div>
-              )}
-              <div ref={messagesEndRef} />
-            </div>
-          </ScrollArea>
-
-          {/* Quote options prompt */}
-          {hasQuoteOptions && !loading && (
-            <div className="mx-6 mb-2 p-3 bg-primary/5 border border-primary/20 rounded-lg flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <LayoutGrid className="w-4 h-4 text-primary" />
-                <span className="text-sm font-medium">
-                  {quoteSummary.recommendations.length} options ready to compare
-                </span>
+                )}
+                <div ref={messagesEndRef} />
               </div>
-              <Button size="sm" onClick={handleViewQuotes} className="gap-2">
-                View Quote Cards
-              </Button>
+            </ScrollArea>
+
+            {/* Quote options prompt */}
+            {hasQuoteOptions && !loading && (
+              <div className="mx-6 mb-2 p-3 bg-primary/5 border border-primary/20 rounded-lg flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <LayoutGrid className="w-4 h-4 text-primary" />
+                  <span className="text-sm font-medium">
+                    {quoteSummary!.recommendations.length} options ready to compare
+                  </span>
+                </div>
+                <Button size="sm" onClick={handleViewQuotes} className="gap-2">
+                  View Quote Cards
+                </Button>
+              </div>
+            )}
+
+            <CardContent className="border-t pt-4">
+              <div className="flex gap-2">
+                <Input
+                  placeholder="Ask BoBo about technology products..."
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={handleKeyPress}
+                  disabled={loading}
+                />
+                <Button onClick={handleSend} disabled={loading || !input.trim()} className="bg-gradient-hero">
+                  <Send className="w-4 h-4" />
+                </Button>
+              </div>
+            </CardContent>
+          </div>
+        </Card>
+      </div>
+
+      <Dialog open={projectLinkDialogOpen} onOpenChange={setProjectLinkDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Link this conversation to a project?</DialogTitle>
+            <DialogDescription>
+              I detected a project reference: <span className="font-medium">{projectLinkQuery}</span>. Choose the correct project to link.
+            </DialogDescription>
+          </DialogHeader>
+
+          {projectLinkMatches.length === 0 ? (
+            <div className="text-sm">
+              <p className="mb-2">I couldn’t find a matching project.</p>
+              <p className="text-muted-foreground">
+                Try using “project called …” or create the project first.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {projectLinkMatches.slice(0, 3).map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  className="w-full text-left rounded-md border p-3 hover:bg-muted transition-colors"
+                  onClick={() => handleConfirmLinkProject(p)}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="font-medium truncate">{p.name}</div>
+                      <div className="text-xs text-muted-foreground truncate">Status: {p.status}</div>
+                    </div>
+                    <Badge variant="secondary">Match {p.score}%</Badge>
+                  </div>
+                </button>
+              ))}
             </div>
           )}
 
-          <CardContent className="border-t pt-4">
-            <div className="flex gap-2">
-              <Input
-                placeholder="Ask BoBo about technology products..."
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyPress={handleKeyPress}
-                disabled={loading}
-              />
-              <Button
-                onClick={handleSend}
-                disabled={loading || !input.trim()}
-                className="bg-gradient-hero"
-              >
-                <Send className="w-4 h-4" />
-              </Button>
-            </div>
-          </CardContent>
-        </div>
-      </Card>
-    </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setProjectLinkDialogOpen(false);
+                setPendingSendAfterLink(false);
+              }}
+            >
+              Cancel
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 };
+

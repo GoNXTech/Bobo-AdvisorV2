@@ -55,6 +55,52 @@ const Projects = () => {
     checkUserAndFetchProjects();
   }, []);
 
+  useEffect(() => {
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+
+    const setupRealtime = async () => {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (!session) return;
+
+      channel = supabase
+        .channel("projects-metrics")
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "conversations",
+            filter: `user_id=eq.${session.user.id}`,
+          },
+          () => {
+            fetchProjects();
+          }
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "quotes",
+            filter: `user_id=eq.${session.user.id}`,
+          },
+          () => {
+            fetchProjects();
+          }
+        )
+        .subscribe();
+    };
+
+    setupRealtime();
+
+    return () => {
+      if (channel) supabase.removeChannel(channel);
+    };
+  }, []);
+
   const checkUserAndFetchProjects = async () => {
     const {
       data: { session },
@@ -125,16 +171,23 @@ const Projects = () => {
   };
 
   const handleDeleteProject = async (projectId: string) => {
-    if (!confirm("Are you sure you want to delete this project? This will unlink all conversations and quotes.")) {
+    if (!confirm("Are you sure you want to delete this project? This will unlink all conversations, quotes, and business cases.")) {
       return;
     }
 
     try {
-      const { error } = await supabase
-        .from("projects")
-        .delete()
-        .eq("id", projectId);
+      // Unlink items first (so counts won't get stuck and we don't leave orphaned references)
+      const [unlinkConversations, unlinkQuotes, unlinkBusinessCases] = await Promise.all([
+        supabase.from("conversations").update({ project_id: null }).eq("project_id", projectId),
+        supabase.from("quotes").update({ project_id: null }).eq("project_id", projectId),
+        supabase.from("business_cases").update({ project_id: null }).eq("project_id", projectId),
+      ]);
 
+      if (unlinkConversations.error) throw unlinkConversations.error;
+      if (unlinkQuotes.error) throw unlinkQuotes.error;
+      if (unlinkBusinessCases.error) throw unlinkBusinessCases.error;
+
+      const { error } = await supabase.from("projects").delete().eq("id", projectId);
       if (error) throw error;
 
       toast.success("Project deleted");

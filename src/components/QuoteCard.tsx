@@ -1,7 +1,8 @@
+import { useState } from "react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Trash2, Calendar, RefreshCw, Eye } from "lucide-react";
+import { Trash2, Calendar, RefreshCw, Eye, Mail } from "lucide-react";
 import {
   QuoteStage,
   StageBadge,
@@ -10,6 +11,7 @@ import {
   StageHistoryEntry,
 } from "./QuoteLifecycle";
 import { cn } from "@/lib/utils";
+import { EmailQuoteModal } from "./EmailQuoteModal";
 
 interface QuoteProduct {
   name: string;
@@ -55,6 +57,7 @@ const tierConfig: Record<string, { label: string; className: string }> = {
 };
 
 export const QuoteCard = ({ quote, onView, onDelete, onStageChange }: QuoteCardProps) => {
+  const [emailModalOpen, setEmailModalOpen] = useState(false);
   const product = quote.products[0];
   const tier = tierConfig[product?.tier] || tierConfig.standard;
   const isExpired = quote.stage === "expired";
@@ -149,6 +152,17 @@ export const QuoteCard = ({ quote, onView, onDelete, onStageChange }: QuoteCardP
               <Eye className="w-4 h-4 mr-1" />
               View
             </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={(e) => {
+                e.stopPropagation();
+                setEmailModalOpen(true);
+              }}
+            >
+              <Mail className="w-4 h-4 mr-1" />
+              Email
+            </Button>
             <StageChangeDropdown
               currentStage={quote.stage}
               onStageChange={onStageChange}
@@ -164,6 +178,12 @@ export const QuoteCard = ({ quote, onView, onDelete, onStageChange }: QuoteCardP
           </div>
         </div>
       </CardContent>
+
+      <EmailQuoteModal
+        open={emailModalOpen}
+        onOpenChange={setEmailModalOpen}
+        quote={quote}
+      />
     </Card>
   );
 };

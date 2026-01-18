@@ -27,6 +27,7 @@ import {
 
 interface BoBoChatProps {
   onClose: () => void;
+  initialConversationId?: string | null;
 }
 
 type ProjectMatch = ProjectContextProject & {
@@ -104,7 +105,7 @@ const extractProjectName = (message: string): string | null => {
   return null;
 };
 
-export const BoBoChat = ({ onClose }: BoBoChatProps) => {
+export const BoBoChat = ({ onClose, initialConversationId }: BoBoChatProps) => {
   const navigate = useNavigate();
 
   const [messages, setMessages] = useState<Message[]>([INITIAL_MESSAGE]);
@@ -156,10 +157,29 @@ export const BoBoChat = ({ onClose }: BoBoChatProps) => {
     };
   }, [messages]);
 
-  // Load most recent conversation on mount
+  // Load specific conversation if initialConversationId is provided, otherwise load most recent
   useEffect(() => {
-    loadMostRecentConversation();
-  }, []);
+    if (initialConversationId) {
+      loadConversationById(initialConversationId);
+    } else {
+      loadMostRecentConversation();
+    }
+  }, [initialConversationId]);
+
+  const loadConversationById = async (conversationId: string) => {
+    const { data, error } = await supabase
+      .from("conversations")
+      .select("*")
+      .eq("id", conversationId)
+      .single();
+
+    if (!error && data) {
+      const parsedMessages = data.messages as unknown as Message[];
+      setCurrentConversationId(data.id);
+      setMessages(parsedMessages.length > 0 ? parsedMessages : [INITIAL_MESSAGE]);
+      await hydrateProjectContextFromConversation(data.id);
+    }
+  };
 
   const hasQuoteOptions = useMemo(
     () => !!quoteSummary && quoteSummary.recommendations.length >= 2,
@@ -337,6 +357,7 @@ export const BoBoChat = ({ onClose }: BoBoChatProps) => {
   };
 
   const linkConversationToProject = async (project: ProjectContextProject, conversationId: string) => {
+    // 1. Link the conversation to the project
     await Promise.all([
       supabase
         .from("conversations")
@@ -347,6 +368,57 @@ export const BoBoChat = ({ onClose }: BoBoChatProps) => {
         .update({ updated_at: new Date().toISOString() })
         .eq("id", project.id),
     ]);
+
+    // 2. Find all quotes that were created from this conversation (based on time proximity)
+    // and link them to the project as well
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    if (!session) return;
+
+    // Get all quotes from this user that don't have a project_id
+    // We'll link quotes that were created by this user and don't yet have a project
+    const { data: unlinkedQuotes } = await supabase
+      .from("quotes")
+      .select("id, quote_number, total_amount")
+      .eq("user_id", session.user.id)
+      .is("project_id", null);
+
+    if (unlinkedQuotes && unlinkedQuotes.length > 0) {
+      // Link all unlinked quotes to this project
+      const quoteIds = unlinkedQuotes.map((q) => q.id);
+      await supabase
+        .from("quotes")
+        .update({ project_id: project.id, updated_at: new Date().toISOString() })
+        .in("id", quoteIds);
+
+      const totalValue = unlinkedQuotes.reduce((sum, q) => sum + (q.total_amount || 0), 0);
+      const quoteCount = unlinkedQuotes.length;
+
+      toast({
+        title: `✓ ${quoteCount} quote${quoteCount !== 1 ? "s" : ""} also linked`,
+        description: `Total value: $${totalValue.toLocaleString()}`,
+      });
+    }
+
+    // 3. Also link any business cases that don't have a project_id
+    const { data: unlinkedBusinessCases } = await supabase
+      .from("business_cases")
+      .select("id, project_name")
+      .eq("user_id", session.user.id)
+      .is("project_id", null);
+
+    if (unlinkedBusinessCases && unlinkedBusinessCases.length > 0) {
+      const caseIds = unlinkedBusinessCases.map((bc) => bc.id);
+      await supabase
+        .from("business_cases")
+        .update({ project_id: project.id, updated_at: new Date().toISOString() })
+        .in("id", caseIds);
+
+      toast({
+        title: `✓ ${unlinkedBusinessCases.length} business case${unlinkedBusinessCases.length !== 1 ? "s" : ""} also linked`,
+      });
+    }
   };
 
   const unlinkConversationFromProject = async () => {

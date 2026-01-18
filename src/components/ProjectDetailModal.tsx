@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { format, formatDistanceToNow } from "date-fns";
+import { useNavigate } from "react-router-dom";
 import {
   Dialog,
   DialogContent,
@@ -25,6 +26,8 @@ import { StageBadge } from "@/components/QuoteLifecycle";
 import { Project } from "@/components/ProjectCard";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { QuoteDetailModal } from "@/components/QuoteDetailModal";
+import { BusinessCaseDetailModal } from "@/components/BusinessCaseDetailModal";
 import {
   MessageSquare,
   FileText,
@@ -34,9 +37,12 @@ import {
   Target,
   Clock,
   ArrowLeft,
-  Edit2,
+  TrendingUp,
   ExternalLink,
+  ChevronRight,
 } from "lucide-react";
+
+import { QuoteStage, StageHistoryEntry } from "@/components/QuoteLifecycle";
 
 interface Conversation {
   id: string;
@@ -45,14 +51,38 @@ interface Conversation {
   messages: unknown;
 }
 
-interface Quote {
+interface ProjectQuote {
   id: string;
   quote_number: string;
   products: any;
   total_amount: number;
-  stage: string;
+  stage: QuoteStage;
   expires_at: string;
   created_at: string;
+  status: string;
+  notes: string | null;
+  stage_history: StageHistoryEntry[];
+  is_renewal?: boolean;
+  budget_cycle?: string | null;
+}
+
+interface BusinessCase {
+  id: string;
+  project_name: string;
+  status: string;
+  total_investment: number;
+  annual_savings: number;
+  roi_percentage: number;
+  payback_period: number | null;
+  executive_summary: string | null;
+  current_situation: string | null;
+  proposed_solution: string | null;
+  productivity_improvements: string | null;
+  risk_mitigation: string | null;
+  competitive_advantage: string | null;
+  related_quote_id: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 interface ProjectDetailModalProps {
@@ -60,6 +90,7 @@ interface ProjectDetailModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onProjectUpdated: () => void;
+  onOpenConversation?: (conversationId: string) => void;
 }
 
 export const ProjectDetailModal = ({
@@ -67,11 +98,22 @@ export const ProjectDetailModal = ({
   open,
   onOpenChange,
   onProjectUpdated,
+  onOpenConversation,
 }: ProjectDetailModalProps) => {
+  const navigate = useNavigate();
   const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [quotes, setQuotes] = useState<Quote[]>([]);
+  const [quotes, setQuotes] = useState<ProjectQuote[]>([]);
+  const [businessCases, setBusinessCases] = useState<BusinessCase[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+
+  // Quote detail modal state
+  const [selectedQuote, setSelectedQuote] = useState<ProjectQuote | null>(null);
+  const [quoteDetailOpen, setQuoteDetailOpen] = useState(false);
+
+  // Business case detail modal state
+  const [selectedBusinessCase, setSelectedBusinessCase] = useState<BusinessCase | null>(null);
+  const [businessCaseDetailOpen, setBusinessCaseDetailOpen] = useState(false);
 
   useEffect(() => {
     if (project && open) {
@@ -84,7 +126,7 @@ export const ProjectDetailModal = ({
     setIsLoading(true);
 
     try {
-      const [conversationsResult, quotesResult] = await Promise.all([
+      const [conversationsResult, quotesResult, businessCasesResult] = await Promise.all([
         supabase
           .from("conversations")
           .select("*")
@@ -95,13 +137,20 @@ export const ProjectDetailModal = ({
           .select("*")
           .eq("project_id", project.id)
           .order("created_at", { ascending: false }),
+        supabase
+          .from("business_cases")
+          .select("*")
+          .eq("project_id", project.id)
+          .order("created_at", { ascending: false }),
       ]);
 
       if (conversationsResult.error) throw conversationsResult.error;
       if (quotesResult.error) throw quotesResult.error;
+      if (businessCasesResult.error) throw businessCasesResult.error;
 
       setConversations((conversationsResult.data || []) as Conversation[]);
-      setQuotes(quotesResult.data || []);
+      setQuotes((quotesResult.data || []) as unknown as ProjectQuote[]);
+      setBusinessCases((businessCasesResult.data || []) as BusinessCase[]);
     } catch (error: any) {
       console.error("Error fetching project data:", error);
       toast.error("Failed to load project details");
@@ -142,6 +191,32 @@ export const ProjectDetailModal = ({
     }
   };
 
+  const handleOpenConversation = (conversationId: string) => {
+    if (onOpenConversation) {
+      onOpenConversation(conversationId);
+      onOpenChange(false);
+    } else {
+      // Fallback: navigate to dashboard with chat open
+      toast.info("Opening conversation in BoBo...");
+      onOpenChange(false);
+    }
+  };
+
+  const handleOpenQuote = (quote: ProjectQuote) => {
+    setSelectedQuote(quote);
+    setQuoteDetailOpen(true);
+  };
+
+  const handleOpenBusinessCase = (bc: BusinessCase) => {
+    setSelectedBusinessCase(bc);
+    setBusinessCaseDetailOpen(true);
+  };
+
+  const handleGenerateBusinessCase = () => {
+    setQuoteDetailOpen(false);
+    toast.info("Open BoBo to generate a business case for this quote.");
+  };
+
   if (!project) return null;
 
   const totalCost = quotes.reduce((sum, q) => sum + (q.total_amount || 0), 0);
@@ -158,254 +233,386 @@ export const ProjectDetailModal = ({
     }).format(amount);
   };
 
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
-        <DialogHeader className="space-y-4">
-          <div className="flex items-center justify-between">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => onOpenChange(false)}
-              className="gap-2"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Back to Projects
-            </Button>
-            <div className="flex items-center gap-2">
-              <Select
-                value={project.status}
-                onValueChange={(value) => handleStatusChange(value as ProjectStatus)}
-                disabled={isUpdatingStatus}
-              >
-                <SelectTrigger className="w-[180px]">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {Object.entries(projectStatusConfig).map(([key, config]) => (
-                    <SelectItem key={key} value={key}>
-                      <div className="flex items-center gap-2">
-                        <config.icon className="h-4 w-4" />
-                        {config.label}
-                      </div>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
+  const getExpirationDays = (expiresAt: string) => {
+    const now = new Date();
+    const expires = new Date(expiresAt);
+    const diffTime = expires.getTime() - now.getTime();
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    return diffDays;
+  };
 
-          <div>
-            <div className="flex items-start gap-3">
-              <ProjectStatusBadge status={project.status} />
-              <div className="flex-1">
-                <DialogTitle className="text-2xl">{project.name}</DialogTitle>
-                {project.description && (
-                  <p className="text-muted-foreground mt-1">{project.description}</p>
+  return (
+    <>
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
+          <DialogHeader className="space-y-4">
+            <div className="flex items-center justify-between">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => onOpenChange(false)}
+                className="gap-2"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Back to Projects
+              </Button>
+              <div className="flex items-center gap-2">
+                <Select
+                  value={project.status}
+                  onValueChange={(value) => handleStatusChange(value as ProjectStatus)}
+                  disabled={isUpdatingStatus}
+                >
+                  <SelectTrigger className="w-[180px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Object.entries(projectStatusConfig).map(([key, config]) => (
+                      <SelectItem key={key} value={key}>
+                        <div className="flex items-center gap-2">
+                          <config.icon className="h-4 w-4" />
+                          {config.label}
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div>
+              <div className="flex items-start gap-3">
+                <ProjectStatusBadge status={project.status} />
+                <div className="flex-1">
+                  <DialogTitle className="text-2xl">{project.name}</DialogTitle>
+                  {project.description && (
+                    <p className="text-muted-foreground mt-1">{project.description}</p>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Quick Stats */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-2">
+              {budgetAllocated > 0 && (
+                <>
+                  <div className="text-center p-3 bg-muted/50 rounded-lg">
+                    <p className="text-xs text-muted-foreground">Budget</p>
+                    <p className="font-semibold">{formatCurrency(budgetAllocated)}</p>
+                  </div>
+                  <div className="text-center p-3 bg-muted/50 rounded-lg">
+                    <p className="text-xs text-muted-foreground">Spent</p>
+                    <p className="font-semibold">{formatCurrency(totalCost)}</p>
+                  </div>
+                  <div className="text-center p-3 bg-muted/50 rounded-lg">
+                    <p className="text-xs text-muted-foreground">Remaining</p>
+                    <p className={`font-semibold ${budgetRemaining < 0 ? "text-destructive" : ""}`}>
+                      {formatCurrency(budgetRemaining)}
+                    </p>
+                  </div>
+                </>
+              )}
+              {project.target_date && (
+                <div className="text-center p-3 bg-muted/50 rounded-lg">
+                  <p className="text-xs text-muted-foreground">Target Date</p>
+                  <p className="font-semibold">{format(new Date(project.target_date), "MMM d, yyyy")}</p>
+                </div>
+              )}
+            </div>
+
+            {/* Tags */}
+            {project.tags && project.tags.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {project.tags.map((tag) => (
+                  <Badge key={tag} variant="secondary" className="text-xs">
+                    {tag}
+                  </Badge>
+                ))}
+                {project.department && (
+                  <Badge variant="outline" className="text-xs gap-1">
+                    <Building className="h-3 w-3" />
+                    {project.department}
+                  </Badge>
                 )}
               </div>
-            </div>
-          </div>
-
-          {/* Quick Stats */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-2">
-            {budgetAllocated > 0 && (
-              <>
-                <div className="text-center p-3 bg-muted/50 rounded-lg">
-                  <p className="text-xs text-muted-foreground">Budget</p>
-                  <p className="font-semibold">{formatCurrency(budgetAllocated)}</p>
-                </div>
-                <div className="text-center p-3 bg-muted/50 rounded-lg">
-                  <p className="text-xs text-muted-foreground">Spent</p>
-                  <p className="font-semibold">{formatCurrency(totalCost)}</p>
-                </div>
-                <div className="text-center p-3 bg-muted/50 rounded-lg">
-                  <p className="text-xs text-muted-foreground">Remaining</p>
-                  <p className={`font-semibold ${budgetRemaining < 0 ? "text-destructive" : ""}`}>
-                    {formatCurrency(budgetRemaining)}
-                  </p>
-                </div>
-              </>
             )}
-            {project.target_date && (
-              <div className="text-center p-3 bg-muted/50 rounded-lg">
-                <p className="text-xs text-muted-foreground">Target Date</p>
-                <p className="font-semibold">{format(new Date(project.target_date), "MMM d, yyyy")}</p>
-              </div>
-            )}
-          </div>
+          </DialogHeader>
 
-          {/* Tags */}
-          {project.tags && project.tags.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {project.tags.map((tag) => (
-                <Badge key={tag} variant="secondary" className="text-xs">
-                  {tag}
-                </Badge>
-              ))}
-              {project.department && (
-                <Badge variant="outline" className="text-xs gap-1">
-                  <Building className="h-3 w-3" />
-                  {project.department}
-                </Badge>
-              )}
-            </div>
-          )}
-        </DialogHeader>
+          <Separator />
 
-        <Separator />
+          <Tabs defaultValue="overview" className="flex-1 overflow-hidden flex flex-col">
+            <TabsList className="w-full justify-start">
+              <TabsTrigger value="overview">Overview</TabsTrigger>
+              <TabsTrigger value="items">
+                Conversations & Quotes ({conversations.length + quotes.length + businessCases.length})
+              </TabsTrigger>
+            </TabsList>
 
-        <Tabs defaultValue="overview" className="flex-1 overflow-hidden flex flex-col">
-          <TabsList className="w-full justify-start">
-            <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="items">
-              Conversations & Quotes ({conversations.length + quotes.length})
-            </TabsTrigger>
-          </TabsList>
+            <ScrollArea className="flex-1">
+              <TabsContent value="overview" className="p-4 space-y-6">
+                {/* Budget Chart */}
+                {budgetAllocated > 0 && (
+                  <Card>
+                    <CardContent className="p-4 space-y-3">
+                      <h4 className="font-medium flex items-center gap-2">
+                        <DollarSign className="h-4 w-4" />
+                        Budget Tracking
+                      </h4>
+                      <Progress value={budgetUsagePercent} className="h-3" />
+                      <div className="flex justify-between text-sm text-muted-foreground">
+                        <span>{Math.round(budgetUsagePercent)}% used</span>
+                        <span>{formatCurrency(budgetRemaining)} remaining</span>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
 
-          <ScrollArea className="flex-1">
-            <TabsContent value="overview" className="p-4 space-y-6">
-              {/* Budget Chart */}
-              {budgetAllocated > 0 && (
-                <Card>
-                  <CardContent className="p-4 space-y-3">
+                {/* Quick Stats */}
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+                  <Card>
+                    <CardContent className="p-4 text-center">
+                      <MessageSquare className="h-6 w-6 mx-auto mb-2 text-muted-foreground" />
+                      <p className="text-2xl font-bold">{conversations.length}</p>
+                      <p className="text-xs text-muted-foreground">Conversations</p>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardContent className="p-4 text-center">
+                      <FileText className="h-6 w-6 mx-auto mb-2 text-muted-foreground" />
+                      <p className="text-2xl font-bold">{quotes.length}</p>
+                      <p className="text-xs text-muted-foreground">Quotes</p>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardContent className="p-4 text-center">
+                      <TrendingUp className="h-6 w-6 mx-auto mb-2 text-muted-foreground" />
+                      <p className="text-2xl font-bold">{businessCases.length}</p>
+                      <p className="text-xs text-muted-foreground">Business Cases</p>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardContent className="p-4 text-center">
+                      <Target className="h-6 w-6 mx-auto mb-2 text-muted-foreground" />
+                      <p className="text-2xl font-bold">{formatCurrency(totalCost)}</p>
+                      <p className="text-xs text-muted-foreground">Total Cost</p>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardContent className="p-4 text-center">
+                      <Clock className="h-6 w-6 mx-auto mb-2 text-muted-foreground" />
+                      <p className="text-sm font-medium">
+                        {formatDistanceToNow(new Date(project.created_at), { addSuffix: true })}
+                      </p>
+                      <p className="text-xs text-muted-foreground">Created</p>
+                    </CardContent>
+                  </Card>
+                </div>
+
+                {/* Empty State */}
+                {conversations.length === 0 && quotes.length === 0 && businessCases.length === 0 && (
+                  <Card>
+                    <CardContent className="p-8 text-center">
+                      <MessageSquare className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+                      <h4 className="font-medium mb-2">No items yet</h4>
+                      <p className="text-sm text-muted-foreground mb-4">
+                        Start adding conversations and quotes to this project.
+                      </p>
+                    </CardContent>
+                  </Card>
+                )}
+              </TabsContent>
+
+              <TabsContent value="items" className="p-4">
+                <div className="space-y-6">
+                  {/* Conversations */}
+                  <div className="space-y-3">
                     <h4 className="font-medium flex items-center gap-2">
-                      <DollarSign className="h-4 w-4" />
-                      Budget Tracking
+                      <MessageSquare className="h-4 w-4" />
+                      Conversations ({conversations.length})
                     </h4>
-                    <Progress value={budgetUsagePercent} className="h-3" />
-                    <div className="flex justify-between text-sm text-muted-foreground">
-                      <span>{Math.round(budgetUsagePercent)}% used</span>
-                      <span>{formatCurrency(budgetRemaining)} remaining</span>
-                    </div>
-                  </CardContent>
-                </Card>
-              )}
-
-              {/* Quick Stats */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <Card>
-                  <CardContent className="p-4 text-center">
-                    <MessageSquare className="h-6 w-6 mx-auto mb-2 text-muted-foreground" />
-                    <p className="text-2xl font-bold">{conversations.length}</p>
-                    <p className="text-xs text-muted-foreground">Conversations</p>
-                  </CardContent>
-                </Card>
-                <Card>
-                  <CardContent className="p-4 text-center">
-                    <FileText className="h-6 w-6 mx-auto mb-2 text-muted-foreground" />
-                    <p className="text-2xl font-bold">{quotes.length}</p>
-                    <p className="text-xs text-muted-foreground">Quotes</p>
-                  </CardContent>
-                </Card>
-                <Card>
-                  <CardContent className="p-4 text-center">
-                    <Target className="h-6 w-6 mx-auto mb-2 text-muted-foreground" />
-                    <p className="text-2xl font-bold">{formatCurrency(totalCost)}</p>
-                    <p className="text-xs text-muted-foreground">Total Cost</p>
-                  </CardContent>
-                </Card>
-                <Card>
-                  <CardContent className="p-4 text-center">
-                    <Clock className="h-6 w-6 mx-auto mb-2 text-muted-foreground" />
-                    <p className="text-sm font-medium">
-                      {formatDistanceToNow(new Date(project.created_at), { addSuffix: true })}
-                    </p>
-                    <p className="text-xs text-muted-foreground">Created</p>
-                  </CardContent>
-                </Card>
-              </div>
-
-              {/* Empty State */}
-              {conversations.length === 0 && quotes.length === 0 && (
-                <Card>
-                  <CardContent className="p-8 text-center">
-                    <MessageSquare className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-                    <h4 className="font-medium mb-2">No items yet</h4>
-                    <p className="text-sm text-muted-foreground mb-4">
-                      Start adding conversations and quotes to this project.
-                    </p>
-                  </CardContent>
-                </Card>
-              )}
-            </TabsContent>
-
-            <TabsContent value="items" className="p-4">
-              <div className="grid md:grid-cols-2 gap-6">
-                {/* Conversations */}
-                <div className="space-y-3">
-                  <h4 className="font-medium flex items-center gap-2">
-                    <MessageSquare className="h-4 w-4" />
-                    Conversations ({conversations.length})
-                  </h4>
-                  {conversations.length === 0 ? (
-                    <Card>
-                      <CardContent className="p-4 text-center text-muted-foreground text-sm">
-                        No conversations linked
-                      </CardContent>
-                    </Card>
-                  ) : (
-                    conversations.map((conv) => (
-                      <Card key={conv.id}>
-                        <CardContent className="p-4">
-                          <div className="flex items-start justify-between">
-                            <div>
-                              <p className="font-medium text-sm">
-                                Chat from {format(new Date(conv.created_at), "MMM d, yyyy")}
-                              </p>
-                              <p className="text-xs text-muted-foreground mt-1">
-                                {Array.isArray(conv.messages) ? conv.messages.length : 0} messages
-                              </p>
-                            </div>
-                            <Badge variant="outline" className="text-xs">
-                              {formatDistanceToNow(new Date(conv.updated_at), { addSuffix: true })}
-                            </Badge>
-                          </div>
+                    {conversations.length === 0 ? (
+                      <Card>
+                        <CardContent className="p-4 text-center text-muted-foreground text-sm">
+                          No conversations linked
                         </CardContent>
                       </Card>
-                    ))
-                  )}
-                </div>
-
-                {/* Quotes */}
-                <div className="space-y-3">
-                  <h4 className="font-medium flex items-center gap-2">
-                    <FileText className="h-4 w-4" />
-                    Quotes ({quotes.length})
-                  </h4>
-                  {quotes.length === 0 ? (
-                    <Card>
-                      <CardContent className="p-4 text-center text-muted-foreground text-sm">
-                        No quotes linked
-                      </CardContent>
-                    </Card>
-                  ) : (
-                    quotes.map((quote) => {
-                      const products = quote.products as any[];
-                      const productName = products?.[0]?.name || "Quote";
-                      return (
-                        <Card key={quote.id}>
-                          <CardContent className="p-4">
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="flex-1 min-w-0">
-                                <p className="font-medium text-sm truncate">{productName}</p>
-                                <p className="text-xs text-muted-foreground mt-1">
-                                  {quote.quote_number} • {formatCurrency(quote.total_amount)}
-                                </p>
+                    ) : (
+                      <div className="grid gap-2">
+                        {conversations.map((conv) => (
+                          <Card
+                            key={conv.id}
+                            className="cursor-pointer hover:bg-muted/50 transition-colors"
+                            onClick={() => handleOpenConversation(conv.id)}
+                          >
+                            <CardContent className="p-4">
+                              <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-3">
+                                  <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center">
+                                    <MessageSquare className="h-5 w-5 text-primary" />
+                                  </div>
+                                  <div>
+                                    <p className="font-medium text-sm">
+                                      Chat from {format(new Date(conv.created_at), "MMM d, yyyy")}
+                                    </p>
+                                    <p className="text-xs text-muted-foreground mt-0.5">
+                                      {Array.isArray(conv.messages) ? conv.messages.length : 0} messages • {formatDistanceToNow(new Date(conv.updated_at || conv.created_at), { addSuffix: true })}
+                                    </p>
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <Button variant="ghost" size="sm" className="gap-1 text-xs">
+                                    View Conversation
+                                    <ChevronRight className="h-4 w-4" />
+                                  </Button>
+                                </div>
                               </div>
-                              <StageBadge stage={quote.stage as any} size="sm" />
-                            </div>
-                          </CardContent>
-                        </Card>
-                      );
-                    })
-                  )}
+                            </CardContent>
+                          </Card>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Quotes */}
+                  <div className="space-y-3">
+                    <h4 className="font-medium flex items-center gap-2">
+                      <FileText className="h-4 w-4" />
+                      Quotes ({quotes.length})
+                    </h4>
+                    {quotes.length === 0 ? (
+                      <Card>
+                        <CardContent className="p-4 text-center text-muted-foreground text-sm">
+                          No quotes linked
+                        </CardContent>
+                      </Card>
+                    ) : (
+                      <div className="grid gap-2">
+                        {quotes.map((quote) => {
+                          const products = quote.products as any[];
+                          const productName = products?.[0]?.name || "Quote";
+                          const expirationDays = getExpirationDays(quote.expires_at);
+
+                          return (
+                            <Card
+                              key={quote.id}
+                              className="cursor-pointer hover:bg-muted/50 transition-colors"
+                              onClick={() => handleOpenQuote(quote)}
+                            >
+                              <CardContent className="p-4">
+                                <div className="flex items-center justify-between">
+                                  <div className="flex items-center gap-3">
+                                    <div className="w-10 h-10 bg-blue-500/10 rounded-full flex items-center justify-center">
+                                      <FileText className="h-5 w-5 text-blue-500" />
+                                    </div>
+                                    <div className="min-w-0">
+                                      <p className="font-medium text-sm truncate">{productName}</p>
+                                      <p className="text-xs text-muted-foreground mt-0.5">
+                                        {quote.quote_number} • {formatCurrency(quote.total_amount)}
+                                        {expirationDays > 0 && ` • Expires in ${expirationDays} days`}
+                                        {expirationDays <= 0 && ` • Expired`}
+                                      </p>
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center gap-2">
+                                    <StageBadge stage={quote.stage as any} size="sm" />
+                                    <Button variant="ghost" size="sm" className="gap-1 text-xs">
+                                      View Quote
+                                      <ChevronRight className="h-4 w-4" />
+                                    </Button>
+                                  </div>
+                                </div>
+                              </CardContent>
+                            </Card>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Business Cases */}
+                  <div className="space-y-3">
+                    <h4 className="font-medium flex items-center gap-2">
+                      <TrendingUp className="h-4 w-4" />
+                      Business Cases ({businessCases.length})
+                    </h4>
+                    {businessCases.length === 0 ? (
+                      <Card>
+                        <CardContent className="p-4 text-center text-muted-foreground text-sm">
+                          No business cases linked
+                        </CardContent>
+                      </Card>
+                    ) : (
+                      <div className="grid gap-2">
+                        {businessCases.map((bc) => (
+                          <Card
+                            key={bc.id}
+                            className="cursor-pointer hover:bg-muted/50 transition-colors"
+                            onClick={() => handleOpenBusinessCase(bc)}
+                          >
+                            <CardContent className="p-4">
+                              <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-3">
+                                  <div className="w-10 h-10 bg-emerald-500/10 rounded-full flex items-center justify-center">
+                                    <TrendingUp className="h-5 w-5 text-emerald-500" />
+                                  </div>
+                                  <div className="min-w-0">
+                                    <p className="font-medium text-sm truncate">{bc.project_name}</p>
+                                    <p className="text-xs text-muted-foreground mt-0.5">
+                                      ROI: {bc.roi_percentage.toFixed(0)}% • Investment: {formatCurrency(bc.total_investment)}
+                                    </p>
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <Badge
+                                    variant="outline"
+                                    className={
+                                      bc.status === "approved"
+                                        ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
+                                        : bc.status === "submitted"
+                                        ? "bg-yellow-500/10 text-yellow-600 border-yellow-500/20"
+                                        : "bg-muted text-muted-foreground"
+                                    }
+                                  >
+                                    {bc.status.charAt(0).toUpperCase() + bc.status.slice(1)}
+                                  </Badge>
+                                  <Button variant="ghost" size="sm" className="gap-1 text-xs">
+                                    View Details
+                                    <ChevronRight className="h-4 w-4" />
+                                  </Button>
+                                </div>
+                              </div>
+                            </CardContent>
+                          </Card>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
-            </TabsContent>
-          </ScrollArea>
-        </Tabs>
-      </DialogContent>
-    </Dialog>
+              </TabsContent>
+            </ScrollArea>
+          </Tabs>
+        </DialogContent>
+      </Dialog>
+
+      {/* Quote Detail Modal */}
+      <QuoteDetailModal
+        quote={selectedQuote as any}
+        open={quoteDetailOpen}
+        onClose={() => {
+          setQuoteDetailOpen(false);
+          setSelectedQuote(null);
+        }}
+        onGenerateBusinessCase={() => handleGenerateBusinessCase()}
+      />
+
+      {/* Business Case Detail Modal */}
+      <BusinessCaseDetailModal
+        businessCase={selectedBusinessCase}
+        open={businessCaseDetailOpen}
+        onClose={() => {
+          setBusinessCaseDetailOpen(false);
+          setSelectedBusinessCase(null);
+        }}
+      />
+    </>
   );
 };

@@ -16,6 +16,7 @@ import { ProjectCard, Project } from "@/components/ProjectCard";
 import { CreateProjectModal } from "@/components/CreateProjectModal";
 import { ProjectDetailModal } from "@/components/ProjectDetailModal";
 import { ProjectStatus, projectStatusConfig } from "@/components/ProjectStatusBadge";
+import { BoBoChat } from "@/components/BoBoChat";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import {
@@ -50,6 +51,8 @@ const Projects = () => {
   const [sortBy, setSortBy] = useState<SortOption>("updated");
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
+  const [showBoBoChat, setShowBoBoChat] = useState(false);
+  const [openConversationId, setOpenConversationId] = useState<string | null>(null);
 
   useEffect(() => {
     checkUserAndFetchProjects();
@@ -405,7 +408,16 @@ const Projects = () => {
         open={!!selectedProject}
         onOpenChange={(open) => !open && setSelectedProject(null)}
         onProjectUpdated={fetchProjects}
+        onOpenConversation={(conversationId) => {
+          setOpenConversationId(conversationId);
+          setShowBoBoChat(true);
+        }}
       />
+
+      {/* BoBo Chat for opening conversations */}
+      {showBoBoChat && (
+        <BoBoChat onClose={() => setShowBoBoChat(false)} />
+      )}
     </div>
   );
 };

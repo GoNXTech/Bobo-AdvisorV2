@@ -276,6 +276,7 @@ export type Database = {
         Row: {
           budget_cycle: string | null
           budget_cycle_custom: Json | null
+          conversation_id: string | null
           created_at: string | null
           expiration_period_days: number
           expires_at: string
@@ -297,6 +298,7 @@ export type Database = {
         Insert: {
           budget_cycle?: string | null
           budget_cycle_custom?: Json | null
+          conversation_id?: string | null
           created_at?: string | null
           expiration_period_days?: number
           expires_at: string
@@ -318,6 +320,7 @@ export type Database = {
         Update: {
           budget_cycle?: string | null
           budget_cycle_custom?: Json | null
+          conversation_id?: string | null
           created_at?: string | null
           expiration_period_days?: number
           expires_at?: string
@@ -337,6 +340,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "quotes_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "quotes_original_quote_id_fkey"
             columns: ["original_quote_id"]

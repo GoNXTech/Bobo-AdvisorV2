@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Trash2, Calendar, RefreshCw, Eye, Mail } from "lucide-react";
+import { Trash2, Calendar, RefreshCw, Eye, Mail, FolderPlus, Folder } from "lucide-react";
 import {
   QuoteStage,
   StageBadge,
@@ -12,7 +12,7 @@ import {
 } from "./QuoteLifecycle";
 import { cn } from "@/lib/utils";
 import { EmailQuoteModal } from "./EmailQuoteModal";
-
+import { AddQuoteToProjectModal } from "./AddQuoteToProjectModal";
 interface QuoteProduct {
   name: string;
   price: number;
@@ -35,10 +35,13 @@ interface QuoteCardProps {
     stage_history: StageHistoryEntry[];
     is_renewal: boolean;
     budget_cycle: string | null;
+    project_id?: string | null;
+    project_name?: string | null;
   };
   onView: () => void;
   onDelete: (e: React.MouseEvent) => void;
   onStageChange: (stage: QuoteStage, note?: string) => void;
+  onProjectChange?: () => void;
 }
 
 const tierConfig: Record<string, { label: string; className: string }> = {
@@ -56,8 +59,9 @@ const tierConfig: Record<string, { label: string; className: string }> = {
   },
 };
 
-export const QuoteCard = ({ quote, onView, onDelete, onStageChange }: QuoteCardProps) => {
+export const QuoteCard = ({ quote, onView, onDelete, onStageChange, onProjectChange }: QuoteCardProps) => {
   const [emailModalOpen, setEmailModalOpen] = useState(false);
+  const [projectModalOpen, setProjectModalOpen] = useState(false);
   const product = quote.products[0];
   const tier = tierConfig[product?.tier] || tierConfig.standard;
   const isExpired = quote.stage === "expired";
@@ -132,13 +136,19 @@ export const QuoteCard = ({ quote, onView, onDelete, onStageChange }: QuoteCardP
         </div>
       </CardHeader>
       <CardContent>
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-4 text-sm text-muted-foreground">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <div className="flex items-center gap-4 text-sm text-muted-foreground flex-wrap">
             <div className="flex items-center gap-1.5">
               <Calendar className="w-4 h-4" />
               <span>Created {formatDate(quote.created_at)}</span>
             </div>
             <Badge className={tier.className}>{tier.label}</Badge>
+            {quote.project_name && (
+              <Badge variant="outline" className="gap-1 text-xs">
+                <Folder className="w-3 h-3" />
+                {quote.project_name}
+              </Badge>
+            )}
           </div>
           <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
             <Button
@@ -163,6 +173,22 @@ export const QuoteCard = ({ quote, onView, onDelete, onStageChange }: QuoteCardP
               <Mail className="w-4 h-4 mr-1" />
               Email
             </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={(e) => {
+                e.stopPropagation();
+                setProjectModalOpen(true);
+              }}
+              title={quote.project_id ? "Change Project" : "Add to Project"}
+            >
+              {quote.project_id ? (
+                <Folder className="w-4 h-4 mr-1" />
+              ) : (
+                <FolderPlus className="w-4 h-4 mr-1" />
+              )}
+              {quote.project_id ? "Project" : "Add to Project"}
+            </Button>
             <StageChangeDropdown
               currentStage={quote.stage}
               onStageChange={onStageChange}
@@ -183,6 +209,16 @@ export const QuoteCard = ({ quote, onView, onDelete, onStageChange }: QuoteCardP
         open={emailModalOpen}
         onOpenChange={setEmailModalOpen}
         quote={quote}
+      />
+
+      <AddQuoteToProjectModal
+        open={projectModalOpen}
+        onOpenChange={setProjectModalOpen}
+        quoteId={quote.id}
+        quoteName={product?.name || quote.quote_number}
+        quoteAmount={quote.total_amount}
+        currentProjectId={quote.project_id}
+        onSuccess={onProjectChange}
       />
     </Card>
   );

@@ -37,6 +37,8 @@ interface Quote {
   original_quote_id: string | null;
   renewal_date: string | null;
   budget_cycle: string | null;
+  project_id: string | null;
+  project_name?: string | null;
 }
 
 const Quotes = () => {
@@ -69,9 +71,10 @@ const Quotes = () => {
       return;
     }
 
+    // Fetch quotes with project info
     const { data, error } = await supabase
       .from("quotes")
-      .select("*")
+      .select("*, projects:project_id(name)")
       .eq("user_id", session.user.id)
       .order("created_at", { ascending: false });
 
@@ -83,7 +86,11 @@ const Quotes = () => {
         variant: "destructive",
       });
     } else {
-      const quotesData = (data as unknown as Quote[]) || [];
+      // Map project name from joined table
+      const quotesData = (data || []).map((q: any) => ({
+        ...q,
+        project_name: q.projects?.name || null,
+      })) as Quote[];
       setQuotes(quotesData);
       // Check for expired quotes on load
       checkAndUpdateExpiredQuotes(quotesData);
@@ -315,6 +322,7 @@ const Quotes = () => {
                   onView={() => setSelectedQuote(quote)}
                   onDelete={(e) => handleDelete(e, quote.id, quote.quote_number)}
                   onStageChange={(stage, note) => updateQuoteStage(quote.id, stage, note)}
+                  onProjectChange={fetchQuotes}
                 />
               ))}
             </div>

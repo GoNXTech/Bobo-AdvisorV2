@@ -357,6 +357,11 @@ export const BoBoChat = ({ onClose, initialConversationId }: BoBoChatProps) => {
   };
 
   const linkConversationToProject = async (project: ProjectContextProject, conversationId: string) => {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    if (!session) return;
+
     // 1. Link the conversation to the project
     await Promise.all([
       supabase
@@ -369,35 +374,42 @@ export const BoBoChat = ({ onClose, initialConversationId }: BoBoChatProps) => {
         .eq("id", project.id),
     ]);
 
-    // 2. Find all quotes that were created from this conversation (based on time proximity)
-    // and link them to the project as well
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    if (!session) return;
-
-    // Get all quotes from this user that don't have a project_id
-    // We'll link quotes that were created by this user and don't yet have a project
-    const { data: unlinkedQuotes } = await supabase
+    // 2. Find all quotes from THIS conversation and link them to the project
+    // First try by conversation_id, then fall back to unlinked quotes from this user
+    const { data: conversationQuotes } = await supabase
       .from("quotes")
-      .select("id, quote_number, total_amount")
-      .eq("user_id", session.user.id)
-      .is("project_id", null);
+      .select("id, quote_number, total_amount, products")
+      .eq("conversation_id", conversationId);
 
-    if (unlinkedQuotes && unlinkedQuotes.length > 0) {
-      // Link all unlinked quotes to this project
-      const quoteIds = unlinkedQuotes.map((q) => q.id);
+    let quotesToLink = conversationQuotes || [];
+    
+    // If no quotes found by conversation_id, get all unlinked quotes from this user
+    if (quotesToLink.length === 0) {
+      const { data: unlinkedQuotes } = await supabase
+        .from("quotes")
+        .select("id, quote_number, total_amount, products")
+        .eq("user_id", session.user.id)
+        .is("project_id", null);
+      
+      quotesToLink = unlinkedQuotes || [];
+    }
+
+    if (quotesToLink.length > 0) {
+      const quoteIds = quotesToLink.map((q) => q.id);
       await supabase
         .from("quotes")
         .update({ project_id: project.id, updated_at: new Date().toISOString() })
         .in("id", quoteIds);
 
-      const totalValue = unlinkedQuotes.reduce((sum, q) => sum + (q.total_amount || 0), 0);
-      const quoteCount = unlinkedQuotes.length;
+      const totalValue = quotesToLink.reduce((sum, q) => sum + (q.total_amount || 0), 0);
+      const quoteNames = quotesToLink.map((q) => {
+        const products = q.products as any[];
+        return products?.[0]?.name || q.quote_number;
+      });
 
       toast({
-        title: `✓ ${quoteCount} quote${quoteCount !== 1 ? "s" : ""} also linked`,
-        description: `Total value: $${totalValue.toLocaleString()}`,
+        title: `✓ ${quotesToLink.length} quote${quotesToLink.length !== 1 ? "s" : ""} linked to ${project.name}`,
+        description: quoteNames.slice(0, 3).join(", ") + (quoteNames.length > 3 ? ` +${quoteNames.length - 3} more` : "") + ` (Total: $${totalValue.toLocaleString()})`,
       });
     }
 
@@ -596,6 +608,9 @@ export const BoBoChat = ({ onClose, initialConversationId }: BoBoChatProps) => {
         return;
       }
 
+      // Ensure conversation exists so we can link the quote
+      const conversationId = await ensureConversationExists(messages);
+
       const quoteNumber = `NXT-${Date.now().toString(36).toUpperCase()}`;
       const expiresAt = new Date();
       expiresAt.setDate(expiresAt.getDate() + 30);
@@ -617,6 +632,7 @@ export const BoBoChat = ({ onClose, initialConversationId }: BoBoChatProps) => {
         status: "draft",
         notes: `${option.tier.charAt(0).toUpperCase() + option.tier.slice(1)} tier recommendation from BoBo AI`,
         project_id: currentProject?.id ?? null,
+        conversation_id: conversationId ?? null,
       });
 
       if (error) throw error;

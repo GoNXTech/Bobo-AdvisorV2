@@ -88,123 +88,127 @@ export const QuoteCard = ({ quote, onView, onDelete, onStageChange, onProjectCha
   const isExpiringSoon = daysRemaining <= 7 && daysRemaining > 0 && !isExpired;
 
   return (
-    <Card
-      className={cn(
-        "hover:shadow-md transition-all cursor-pointer group",
-        isExpired && "opacity-60 bg-muted/30",
-        isExpiringSoon && "border-amber-500/50 shadow-amber-500/10"
-      )}
-      onClick={onView}
-    >
-      <CardHeader className="pb-2">
-        <div className="flex items-start justify-between gap-4">
-          <div className="space-y-2 flex-1 min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <StageBadge stage={quote.stage} />
-              {quote.is_renewal && (
-                <Badge variant="outline" className="gap-1">
-                  <RefreshCw className="w-3 h-3" />
-                  Renewal
+    <>
+      <Card
+        className={cn(
+          "hover:shadow-md transition-all cursor-pointer group",
+          isExpired && "opacity-60 bg-muted/30",
+          isExpiringSoon && "border-amber-500/50 shadow-amber-500/10"
+        )}
+        onClick={onView}
+      >
+        <CardHeader className="pb-2">
+          <div className="flex items-start justify-between gap-4">
+            <div className="space-y-2 flex-1 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <StageBadge stage={quote.stage} />
+                {quote.is_renewal && (
+                  <Badge variant="outline" className="gap-1">
+                    <RefreshCw className="w-3 h-3" />
+                    Renewal
+                  </Badge>
+                )}
+                {quote.budget_cycle && (
+                  <Badge variant="outline" className="text-xs">
+                    {quote.budget_cycle}
+                  </Badge>
+                )}
+              </div>
+              <div>
+                <h3 className="font-semibold text-lg">{quote.quote_number}</h3>
+                <p className="text-sm text-muted-foreground truncate">{product?.name}</p>
+              </div>
+            </div>
+            <div className="text-right shrink-0">
+              <ExpirationBadge
+                expiresAt={quote.expires_at}
+                stage={quote.stage}
+                className="text-sm mb-1"
+              />
+              <span
+                className={cn(
+                  "text-2xl font-bold",
+                  isExpired ? "text-muted-foreground line-through" : "text-primary"
+                )}
+              >
+                {formatPrice(quote.total_amount)}
+              </span>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <div className="flex items-center gap-4 text-sm text-muted-foreground flex-wrap">
+              <div className="flex items-center gap-1.5">
+                <Calendar className="w-4 h-4" />
+                <span>Created {formatDate(quote.created_at)}</span>
+              </div>
+              <Badge className={tier.className}>{tier.label}</Badge>
+              {quote.project_name && (
+                <Badge variant="outline" className="gap-1 text-xs">
+                  <Folder className="w-3 h-3" />
+                  {quote.project_name}
                 </Badge>
               )}
-              {quote.budget_cycle && (
-                <Badge variant="outline" className="text-xs">
-                  {quote.budget_cycle}
-                </Badge>
-              )}
             </div>
-            <div>
-              <h3 className="font-semibold text-lg">{quote.quote_number}</h3>
-              <p className="text-sm text-muted-foreground truncate">{product?.name}</p>
+            <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onView();
+                }}
+              >
+                <Eye className="w-4 h-4 mr-1" />
+                View
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setEmailModalOpen(true);
+                }}
+              >
+                <Mail className="w-4 h-4 mr-1" />
+                Email
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  console.log("Add to Project clicked, opening modal, quoteId:", quote.id);
+                  setProjectModalOpen(true);
+                }}
+                title={quote.project_id ? "Change Project" : "Add to Project"}
+              >
+                {quote.project_id ? (
+                  <Folder className="w-4 h-4 mr-1" />
+                ) : (
+                  <FolderPlus className="w-4 h-4 mr-1" />
+                )}
+                {quote.project_id ? "Project" : "Add to Project"}
+              </Button>
+              <StageChangeDropdown
+                currentStage={quote.stage}
+                onStageChange={onStageChange}
+              />
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                onClick={onDelete}
+              >
+                <Trash2 className="w-4 h-4" />
+              </Button>
             </div>
           </div>
-          <div className="text-right shrink-0">
-            <ExpirationBadge
-              expiresAt={quote.expires_at}
-              stage={quote.stage}
-              className="text-sm mb-1"
-            />
-            <span
-              className={cn(
-                "text-2xl font-bold",
-                isExpired ? "text-muted-foreground line-through" : "text-primary"
-              )}
-            >
-              {formatPrice(quote.total_amount)}
-            </span>
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent>
-        <div className="flex items-center justify-between flex-wrap gap-2">
-          <div className="flex items-center gap-4 text-sm text-muted-foreground flex-wrap">
-            <div className="flex items-center gap-1.5">
-              <Calendar className="w-4 h-4" />
-              <span>Created {formatDate(quote.created_at)}</span>
-            </div>
-            <Badge className={tier.className}>{tier.label}</Badge>
-            {quote.project_name && (
-              <Badge variant="outline" className="gap-1 text-xs">
-                <Folder className="w-3 h-3" />
-                {quote.project_name}
-              </Badge>
-            )}
-          </div>
-          <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={(e) => {
-                e.stopPropagation();
-                onView();
-              }}
-            >
-              <Eye className="w-4 h-4 mr-1" />
-              View
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={(e) => {
-                e.stopPropagation();
-                setEmailModalOpen(true);
-              }}
-            >
-              <Mail className="w-4 h-4 mr-1" />
-              Email
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={(e) => {
-                e.stopPropagation();
-                setProjectModalOpen(true);
-              }}
-              title={quote.project_id ? "Change Project" : "Add to Project"}
-            >
-              {quote.project_id ? (
-                <Folder className="w-4 h-4 mr-1" />
-              ) : (
-                <FolderPlus className="w-4 h-4 mr-1" />
-              )}
-              {quote.project_id ? "Project" : "Add to Project"}
-            </Button>
-            <StageChangeDropdown
-              currentStage={quote.stage}
-              onStageChange={onStageChange}
-            />
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-destructive hover:text-destructive hover:bg-destructive/10"
-              onClick={onDelete}
-            >
-              <Trash2 className="w-4 h-4" />
-            </Button>
-          </div>
-        </div>
-      </CardContent>
+        </CardContent>
+      </Card>
 
+      {/* Modals rendered OUTSIDE the Card to prevent click conflicts */}
       <EmailQuoteModal
         open={emailModalOpen}
         onOpenChange={setEmailModalOpen}
@@ -213,13 +217,16 @@ export const QuoteCard = ({ quote, onView, onDelete, onStageChange, onProjectCha
 
       <AddQuoteToProjectModal
         open={projectModalOpen}
-        onOpenChange={setProjectModalOpen}
+        onOpenChange={(open) => {
+          console.log("AddQuoteToProjectModal onOpenChange:", open);
+          setProjectModalOpen(open);
+        }}
         quoteId={quote.id}
         quoteName={product?.name || quote.quote_number}
         quoteAmount={quote.total_amount}
         currentProjectId={quote.project_id}
         onSuccess={onProjectChange}
       />
-    </Card>
+    </>
   );
 };

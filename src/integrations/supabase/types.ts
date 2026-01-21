@@ -272,6 +272,81 @@ export type Database = {
         }
         Relationships: []
       }
+      purchase_orders: {
+        Row: {
+          created_at: string | null
+          delivered_at: string | null
+          estimated_delivery_date: string | null
+          id: string
+          po_number: string
+          project_id: string | null
+          quote_id: string | null
+          status: string
+          submitted_at: string | null
+          submitted_to_vendor_at: string | null
+          total_amount: number | null
+          tracking_number: string | null
+          updated_at: string | null
+          user_id: string
+          vendor: string | null
+          vendor_order_number: string | null
+          vendor_response: Json | null
+        }
+        Insert: {
+          created_at?: string | null
+          delivered_at?: string | null
+          estimated_delivery_date?: string | null
+          id?: string
+          po_number: string
+          project_id?: string | null
+          quote_id?: string | null
+          status?: string
+          submitted_at?: string | null
+          submitted_to_vendor_at?: string | null
+          total_amount?: number | null
+          tracking_number?: string | null
+          updated_at?: string | null
+          user_id: string
+          vendor?: string | null
+          vendor_order_number?: string | null
+          vendor_response?: Json | null
+        }
+        Update: {
+          created_at?: string | null
+          delivered_at?: string | null
+          estimated_delivery_date?: string | null
+          id?: string
+          po_number?: string
+          project_id?: string | null
+          quote_id?: string | null
+          status?: string
+          submitted_at?: string | null
+          submitted_to_vendor_at?: string | null
+          total_amount?: number | null
+          tracking_number?: string | null
+          updated_at?: string | null
+          user_id?: string
+          vendor?: string | null
+          vendor_order_number?: string | null
+          vendor_response?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "purchase_orders_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchase_orders_quote_id_fkey"
+            columns: ["quote_id"]
+            isOneToOne: false
+            referencedRelation: "quotes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       quotes: {
         Row: {
           budget_cycle: string | null

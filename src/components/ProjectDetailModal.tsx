@@ -40,6 +40,7 @@ import {
   TrendingUp,
   ExternalLink,
   ChevronRight,
+  ShoppingCart,
 } from "lucide-react";
 
 import { QuoteStage, StageHistoryEntry } from "@/components/QuoteLifecycle";
@@ -114,6 +115,9 @@ export const ProjectDetailModal = ({
   // Business case detail modal state
   const [selectedBusinessCase, setSelectedBusinessCase] = useState<BusinessCase | null>(null);
   const [businessCaseDetailOpen, setBusinessCaseDetailOpen] = useState(false);
+
+  // Submit PO state
+  const [submittingPOId, setSubmittingPOId] = useState<string | null>(null);
 
   useEffect(() => {
     if (project && open) {
@@ -215,6 +219,80 @@ export const ProjectDetailModal = ({
   const handleGenerateBusinessCase = () => {
     setQuoteDetailOpen(false);
     toast.info("Open BoBo to generate a business case for this quote.");
+  };
+
+  const handleSubmitPO = async (quote: ProjectQuote, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setSubmittingPOId(quote.id);
+    
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Not authenticated");
+
+      const poNumber = `PO-${quote.quote_number.replace('NXT-', '')}`;
+
+      const { error: poError } = await supabase
+        .from('purchase_orders')
+        .insert({
+          quote_id: quote.id,
+          user_id: user.id,
+          project_id: project?.id,
+          po_number: poNumber,
+          status: 'pending_submission',
+          total_amount: quote.total_amount,
+          vendor: 'Arrow Electronics',
+          submitted_at: new Date().toISOString()
+        });
+
+      if (poError) throw poError;
+
+      // Update quote stage
+      const { error: updateError } = await supabase
+        .from('quotes')
+        .update({ stage: 'procure' })
+        .eq('id', quote.id);
+
+      if (updateError) throw updateError;
+
+      toast.success(`PO ${poNumber} submitted successfully!`);
+      fetchProjectData();
+    } catch (error: any) {
+      console.error('Error submitting PO:', error);
+      toast.error(error.message || "Failed to submit PO");
+    } finally {
+      setSubmittingPOId(null);
+    }
+  };
+
+  const handleQuoteStageChange = async (quoteId: string, newStage: QuoteStage, note?: string) => {
+    try {
+      const quote = quotes.find(q => q.id === quoteId);
+      if (!quote) return;
+
+      const newHistoryEntry: StageHistoryEntry = {
+        stage: newStage,
+        changedAt: new Date().toISOString(),
+        note,
+      };
+
+      const updatedHistory = [...(quote.stage_history || []), newHistoryEntry];
+
+      const { error } = await supabase
+        .from('quotes')
+        .update({
+          stage: newStage,
+          stage_history: updatedHistory as any,
+        })
+        .eq('id', quoteId);
+
+      if (error) throw error;
+
+      toast.success(`Quote stage updated to ${newStage}`);
+      fetchProjectData();
+    } catch (error: any) {
+      console.error('Error updating quote stage:', error);
+      toast.error("Failed to update quote stage");
+    }
   };
 
   if (!project) return null;
@@ -490,6 +568,8 @@ export const ProjectDetailModal = ({
                           const products = quote.products as any[];
                           const productName = products?.[0]?.name || "Quote";
                           const expirationDays = getExpirationDays(quote.expires_at);
+                          const isSubmitting = submittingPOId === quote.id;
+                          const isProcured = quote.stage === 'procure';
 
                           return (
                             <Card
@@ -498,9 +578,9 @@ export const ProjectDetailModal = ({
                               onClick={() => handleOpenQuote(quote)}
                             >
                               <CardContent className="p-4">
-                                <div className="flex items-center justify-between">
-                                  <div className="flex items-center gap-3">
-                                    <div className="w-10 h-10 bg-blue-500/10 rounded-full flex items-center justify-center">
+                                <div className="flex items-center justify-between gap-2">
+                                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                                    <div className="w-10 h-10 bg-blue-500/10 rounded-full flex items-center justify-center flex-shrink-0">
                                       <FileText className="h-5 w-5 text-blue-500" />
                                     </div>
                                     <div className="min-w-0">
@@ -512,12 +592,43 @@ export const ProjectDetailModal = ({
                                       </p>
                                     </div>
                                   </div>
-                                  <div className="flex items-center gap-2">
+                                  <div className="flex items-center gap-2 flex-shrink-0">
                                     <StageBadge stage={quote.stage as any} size="sm" />
                                     <Button variant="ghost" size="sm" className="gap-1 text-xs">
                                       View Quote
                                       <ChevronRight className="h-4 w-4" />
                                     </Button>
+                                    {isProcured ? (
+                                      <Button
+                                        variant="secondary"
+                                        size="sm"
+                                        disabled
+                                        className="gap-1 text-xs"
+                                        onClick={(e) => e.stopPropagation()}
+                                      >
+                                        <ShoppingCart className="h-3 w-3" />
+                                        PO Sent
+                                      </Button>
+                                    ) : (
+                                      <Button
+                                        size="sm"
+                                        className="gap-1 text-xs bg-primary hover:bg-primary/90"
+                                        disabled={isSubmitting || expirationDays <= 0}
+                                        onClick={(e) => handleSubmitPO(quote, e)}
+                                      >
+                                        {isSubmitting ? (
+                                          <>
+                                            <div className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                                            Submitting...
+                                          </>
+                                        ) : (
+                                          <>
+                                            <ShoppingCart className="h-3 w-3" />
+                                            Submit PO
+                                          </>
+                                        )}
+                                      </Button>
+                                    )}
                                   </div>
                                 </div>
                               </CardContent>
@@ -602,6 +713,11 @@ export const ProjectDetailModal = ({
           setSelectedQuote(null);
         }}
         onGenerateBusinessCase={() => handleGenerateBusinessCase()}
+        onStageChange={(stage, note) => {
+          if (selectedQuote) {
+            handleQuoteStageChange(selectedQuote.id, stage, note);
+          }
+        }}
       />
 
       {/* Business Case Detail Modal */}

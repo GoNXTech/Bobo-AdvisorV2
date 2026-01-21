@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -27,6 +28,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
 import {
   QuoteStage,
   StageBadge,
@@ -104,6 +106,7 @@ export const QuoteDetailModal = ({
   onRequestNewQuote,
 }: QuoteDetailModalProps) => {
   const { toast } = useToast();
+  const [isSubmittingPO, setIsSubmittingPO] = useState(false);
 
   if (!quote) return null;
 
@@ -157,10 +160,60 @@ export const QuoteDetailModal = ({
     }
   };
 
+  const handleSubmitPO = async () => {
+    setIsSubmittingPO(true);
+    
+    try {
+      // Get current user
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Not authenticated");
+
+      // Generate PO number
+      const poNumber = `PO-${quote.quote_number.replace('NXT-', '')}`;
+
+      // Create PO record in database
+      const { data: poData, error: poError } = await supabase
+        .from('purchase_orders')
+        .insert({
+          quote_id: quote.id,
+          user_id: user.id,
+          po_number: poNumber,
+          status: 'pending_submission',
+          total_amount: quote.total_amount,
+          vendor: 'Arrow Electronics',
+          submitted_at: new Date().toISOString()
+        })
+        .select()
+        .single();
+
+      if (poError) throw poError;
+
+      // Update quote stage to "procure"
+      if (onStageChange) {
+        onStageChange("procure", `PO ${poNumber} submitted`);
+      }
+
+      toast({
+        title: "PO Submitted Successfully!",
+        description: `Purchase Order ${poNumber} has been created and is ready for processing.`,
+      });
+
+    } catch (error: any) {
+      console.error('Error submitting PO:', error);
+      toast({
+        title: "Submission Failed",
+        description: error.message || "Failed to submit PO. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmittingPO(false);
+    }
+  };
+
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-w-4xl max-h-[90vh] p-0 overflow-hidden">
-        <DialogHeader className="p-6 pb-0">
+      <DialogContent className="max-w-4xl max-h-[90vh] p-0 flex flex-col overflow-hidden">
+        <DialogHeader className="p-6 pb-0 flex-shrink-0">
           <div className="flex items-start justify-between">
             <div className="space-y-2">
               <div className="flex items-center gap-2 flex-wrap">
@@ -190,7 +243,7 @@ export const QuoteDetailModal = ({
           </div>
         </DialogHeader>
 
-        <ScrollArea className="max-h-[calc(90vh-200px)]">
+        <ScrollArea className="flex-1 min-h-0">
           <div className="p-6 space-y-6">
             {/* Quote Info */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -393,8 +446,8 @@ export const QuoteDetailModal = ({
           </div>
         </ScrollArea>
 
-        {/* Action Buttons */}
-        <div className="border-t p-4 flex flex-wrap gap-2 justify-between bg-muted/30">
+        {/* Action Buttons - Fixed at bottom, always visible */}
+        <div className="border-t p-4 flex flex-wrap gap-2 justify-between bg-background flex-shrink-0">
           <div className="flex gap-2">
             {onStageChange && !isExpired && (
               <StageChangeDropdown
@@ -430,10 +483,31 @@ export const QuoteDetailModal = ({
                   <Mail className="w-4 h-4 mr-2" />
                   Email Quote
                 </Button>
-                <Button size="sm" className="bg-gradient-hero" onClick={handlePurchase}>
-                  <ShoppingCart className="w-4 h-4 mr-2" />
-                  Submit for Approval
-                </Button>
+                {quote.stage === "procure" ? (
+                  <Button size="sm" variant="secondary" disabled>
+                    <ShoppingCart className="w-4 h-4 mr-2" />
+                    PO Submitted
+                  </Button>
+                ) : (
+                  <Button 
+                    size="sm" 
+                    className="bg-gradient-hero" 
+                    onClick={handleSubmitPO}
+                    disabled={isSubmittingPO}
+                  >
+                    {isSubmittingPO ? (
+                      <>
+                        <div className="w-4 h-4 mr-2 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                        Submitting...
+                      </>
+                    ) : (
+                      <>
+                        <ShoppingCart className="w-4 h-4 mr-2" />
+                        Submit PO
+                      </>
+                    )}
+                  </Button>
+                )}
               </>
             )}
           </div>

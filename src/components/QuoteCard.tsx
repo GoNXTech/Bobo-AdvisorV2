@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Trash2, Calendar, RefreshCw, Eye, Mail, FolderPlus, Folder } from "lucide-react";
+import { Trash2, Calendar, RefreshCw, Eye, Mail, FolderPlus, Folder, ShoppingCart } from "lucide-react";
 import {
   QuoteStage,
   StageBadge,
@@ -13,6 +13,8 @@ import {
 import { cn } from "@/lib/utils";
 import { EmailQuoteModal } from "./EmailQuoteModal";
 import { AddQuoteToProjectModal } from "./AddQuoteToProjectModal";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
 interface QuoteProduct {
   name: string;
   price: number;
@@ -62,9 +64,13 @@ const tierConfig: Record<string, { label: string; className: string }> = {
 export const QuoteCard = ({ quote, onView, onDelete, onStageChange, onProjectChange }: QuoteCardProps) => {
   const [emailModalOpen, setEmailModalOpen] = useState(false);
   const [projectModalOpen, setProjectModalOpen] = useState(false);
+  const [isSubmittingPO, setIsSubmittingPO] = useState(false);
+  const { toast } = useToast();
+  
   const product = quote.products[0];
   const tier = tierConfig[product?.tier] || tierConfig.standard;
   const isExpired = quote.stage === "expired";
+  const isProcured = quote.stage === "procure";
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString("en-US", {
@@ -86,6 +92,51 @@ export const QuoteCard = ({ quote, onView, onDelete, onStageChange, onProjectCha
   const expDate = new Date(quote.expires_at);
   const daysRemaining = Math.ceil((expDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
   const isExpiringSoon = daysRemaining <= 7 && daysRemaining > 0 && !isExpired;
+
+  const handleSubmitPO = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setIsSubmittingPO(true);
+    
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Not authenticated");
+
+      const poNumber = `PO-${quote.quote_number.replace('NXT-', '')}`;
+
+      const { error: poError } = await supabase
+        .from('purchase_orders')
+        .insert({
+          quote_id: quote.id,
+          user_id: user.id,
+          project_id: quote.project_id || null,
+          po_number: poNumber,
+          status: 'pending_submission',
+          total_amount: quote.total_amount,
+          vendor: 'Arrow Electronics',
+          submitted_at: new Date().toISOString()
+        });
+
+      if (poError) throw poError;
+
+      // Update quote stage to "procure"
+      onStageChange("procure", `PO ${poNumber} submitted`);
+
+      toast({
+        title: "PO Submitted!",
+        description: `Purchase Order ${poNumber} has been created.`,
+      });
+
+    } catch (error: any) {
+      console.error('Error submitting PO:', error);
+      toast({
+        title: "Submission Failed",
+        description: error.message || "Failed to submit PO.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmittingPO(false);
+    }
+  };
 
   return (
     <>
@@ -195,6 +246,36 @@ export const QuoteCard = ({ quote, onView, onDelete, onStageChange, onProjectCha
                 currentStage={quote.stage}
                 onStageChange={onStageChange}
               />
+              {isProcured ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled
+                  className="gap-1"
+                >
+                  <ShoppingCart className="w-4 h-4" />
+                  PO Sent
+                </Button>
+              ) : !isExpired && (
+                <Button
+                  size="sm"
+                  className="gap-1 bg-primary hover:bg-primary/90"
+                  disabled={isSubmittingPO}
+                  onClick={handleSubmitPO}
+                >
+                  {isSubmittingPO ? (
+                    <>
+                      <div className="w-4 h-4 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin" />
+                      Submitting...
+                    </>
+                  ) : (
+                    <>
+                      <ShoppingCart className="w-4 h-4" />
+                      Submit PO
+                    </>
+                  )}
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 size="sm"

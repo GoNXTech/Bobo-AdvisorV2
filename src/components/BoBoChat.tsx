@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { X, Send, Bot, User as UserIcon, Loader2, LayoutGrid } from "lucide-react";
+import { X, Send, Bot, User as UserIcon, Loader2, LayoutGrid, MoreVertical, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { QuoteOptionsView, QuoteOption, QuoteSummary } from "@/components/QuoteOptionsView";
@@ -19,6 +19,23 @@ import {
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { useNavigate } from "react-router-dom";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   ProjectContextBanner,
   ProjectContextProject,
@@ -123,6 +140,10 @@ export const BoBoChat = ({ onClose, initialConversationId }: BoBoChatProps) => {
   const [projectLinkQuery, setProjectLinkQuery] = useState<string>("");
   const [projectLinkMatches, setProjectLinkMatches] = useState<ProjectMatch[]>([]);
   const [pendingSendAfterLink, setPendingSendAfterLink] = useState(false);
+  
+  // Delete confirmation state
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [isDeletingChat, setIsDeletingChat] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
@@ -578,6 +599,63 @@ export const BoBoChat = ({ onClose, initialConversationId }: BoBoChatProps) => {
     }
   };
 
+  const handleDeleteCurrentChat = async () => {
+    if (!currentConversationId) {
+      // No saved conversation, just clear local state
+      handleNewChat();
+      setShowDeleteConfirm(false);
+      return;
+    }
+
+    setIsDeletingChat(true);
+
+    try {
+      // Step 1: Delete quotes linked to this conversation
+      const { error: quotesError } = await supabase
+        .from("quotes")
+        .delete()
+        .eq("conversation_id", currentConversationId);
+
+      if (quotesError) {
+        console.error("Error deleting quotes:", quotesError);
+      }
+
+      // Step 2: Delete business cases (if linked via quote)
+      // Business cases don't have direct conversation_id, skip this
+
+      // Step 3: Delete the conversation itself
+      const { error } = await supabase
+        .from("conversations")
+        .delete()
+        .eq("id", currentConversationId);
+
+      if (error) {
+        throw error;
+      }
+
+      // Remove from local state
+      setConversations((prev) => prev.filter((c) => c.id !== currentConversationId));
+
+      toast({
+        title: "Chat Deleted",
+        description: "The conversation has been removed.",
+      });
+
+      // Reset to new chat
+      handleNewChat();
+    } catch (error) {
+      console.error("Error deleting chat:", error);
+      toast({
+        title: "Error",
+        description: "Failed to delete chat. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsDeletingChat(false);
+      setShowDeleteConfirm(false);
+    }
+  };
+
   const handleKeyPress = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
@@ -796,6 +874,23 @@ export const BoBoChat = ({ onClose, initialConversationId }: BoBoChatProps) => {
                     View Quotes
                   </Button>
                 )}
+                {/* Chat options menu */}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon">
+                      <MoreVertical className="w-5 h-5" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem
+                      className="text-destructive focus:text-destructive"
+                      onClick={() => setShowDeleteConfirm(true)}
+                    >
+                      <Trash2 className="w-4 h-4 mr-2" />
+                      Delete Conversation
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
                 <Button variant="ghost" size="icon" onClick={onClose}>
                   <X className="w-5 h-5" />
                 </Button>
@@ -927,6 +1022,39 @@ export const BoBoChat = ({ onClose, initialConversationId }: BoBoChatProps) => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Conversation?</AlertDialogTitle>
+            <AlertDialogDescription className="space-y-3">
+              <span className="block">
+                Are you sure you want to delete this conversation?
+              </span>
+              <div className="bg-destructive/10 border border-destructive/20 rounded-md p-3 text-sm">
+                <strong className="text-destructive block mb-2">⚠️ This action cannot be undone</strong>
+                <p className="text-muted-foreground mb-2">This will permanently delete:</p>
+                <ul className="list-disc list-inside text-muted-foreground space-y-1">
+                  <li>All messages in this conversation</li>
+                  <li>Any quotes generated in this chat</li>
+                  <li>Links to projects (if any)</li>
+                </ul>
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeletingChat}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteCurrentChat}
+              disabled={isDeletingChat}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {isDeletingChat ? "Deleting..." : "Delete Conversation"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 };

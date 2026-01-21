@@ -627,12 +627,29 @@ export const ProjectDetailModal = ({
                           return (
                             <Card
                               key={quote.id}
-                              className="cursor-pointer hover:bg-muted/50 transition-colors"
-                              onClick={() => handleOpenQuote(quote)}
+                              className={`cursor-pointer hover:bg-muted/50 transition-colors ${
+                                compareMode && isQuoteSelected(quote.id) ? "ring-2 ring-primary bg-primary/5" : ""
+                              }`}
+                              onClick={() => {
+                                if (compareMode) {
+                                  toggleQuoteSelection(quote.id);
+                                } else {
+                                  handleOpenQuote(quote);
+                                }
+                              }}
                             >
                               <CardContent className="p-4">
                                 <div className="flex items-center justify-between gap-2">
                                   <div className="flex items-center gap-3 min-w-0 flex-1">
+                                    {/* Checkbox in compare mode */}
+                                    {compareMode && (
+                                      <Checkbox
+                                        checked={isQuoteSelected(quote.id)}
+                                        onCheckedChange={() => toggleQuoteSelection(quote.id)}
+                                        onClick={(e) => e.stopPropagation()}
+                                        className="h-5 w-5 flex-shrink-0"
+                                      />
+                                    )}
                                     <div className="w-10 h-10 bg-blue-500/10 rounded-full flex items-center justify-center flex-shrink-0">
                                       <FileText className="h-5 w-5 text-blue-500" />
                                     </div>
@@ -645,7 +662,7 @@ export const ProjectDetailModal = ({
                                       </p>
                                     </div>
                                   </div>
-                                  <div className="flex items-center gap-2 flex-shrink-0">
+                                  <div className="flex items-center gap-2 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
                                     <StageBadge stage={quote.stage as any} size="sm" />
                                     <Button variant="ghost" size="sm" className="gap-1 text-xs">
                                       View Quote
@@ -781,6 +798,13 @@ export const ProjectDetailModal = ({
           setBusinessCaseDetailOpen(false);
           setSelectedBusinessCase(null);
         }}
+      />
+
+      {/* Quote Comparison Modal */}
+      <QuoteComparisonModal
+        quotes={selectedQuotesForComparison}
+        open={showComparison}
+        onClose={closeComparison}
       />
     </>
   );

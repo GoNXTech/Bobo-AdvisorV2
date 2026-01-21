@@ -2,9 +2,27 @@ import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Plus, MessageSquare, Trash2, Clock } from "lucide-react";
+import { Plus, MessageSquare, Trash2, Clock, MoreVertical } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Json } from "@/integrations/supabase/types";
+import { useToast } from "@/hooks/use-toast";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 interface Message {
   role: "user" | "assistant";
@@ -34,6 +52,9 @@ export const ChatHistorySidebar = ({
 }: ChatHistorySidebarProps) => {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [loading, setLoading] = useState(true);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const { toast } = useToast();
 
   useEffect(() => {
     loadConversations();
@@ -96,13 +117,69 @@ export const ChatHistorySidebar = ({
     return date.toLocaleDateString();
   };
 
-  const handleDelete = async (e: React.MouseEvent, id: string) => {
+  const handleDeleteClick = (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
-    const { error } = await supabase.from("conversations").delete().eq("id", id);
-    if (!error) {
-      setConversations((prev) => prev.filter((c) => c.id !== id));
+    setDeleteConfirmId(id);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteConfirmId) return;
+    
+    setIsDeleting(true);
+    
+    try {
+      // Step 1: Delete quotes linked to this conversation
+      const { error: quotesError } = await supabase
+        .from("quotes")
+        .delete()
+        .eq("conversation_id", deleteConfirmId);
+
+      if (quotesError) {
+        console.error("Error deleting quotes:", quotesError);
+      }
+
+      // Step 2: Delete business cases linked to this conversation
+      const { error: businessCasesError } = await supabase
+        .from("business_cases")
+        .delete()
+        .eq("related_quote_id", deleteConfirmId);
+
+      if (businessCasesError) {
+        console.error("Error deleting business cases:", businessCasesError);
+      }
+
+      // Step 3: Delete the conversation itself
+      const { error } = await supabase
+        .from("conversations")
+        .delete()
+        .eq("id", deleteConfirmId);
+
+      if (error) {
+        throw error;
+      }
+
+      setConversations((prev) => prev.filter((c) => c.id !== deleteConfirmId));
+      
+      toast({
+        title: "Chat Deleted",
+        description: "The conversation and all associated data have been removed.",
+      });
+    } catch (error) {
+      console.error("Error deleting chat:", error);
+      toast({
+        title: "Error",
+        description: "Failed to delete chat. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsDeleting(false);
+      setDeleteConfirmId(null);
     }
   };
+
+  const conversationToDelete = deleteConfirmId 
+    ? conversations.find((c) => c.id === deleteConfirmId) 
+    : null;
 
   return (
     <div className="w-64 border-r bg-muted/30 flex flex-col h-full">
@@ -149,20 +226,71 @@ export const ChatHistorySidebar = ({
                       <span>{formatDate(conv.updated_at)}</span>
                     </div>
                   </div>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
-                    onClick={(e) => handleDelete(e, conv.id)}
-                  >
-                    <Trash2 className="w-3.5 h-3.5 text-destructive" />
-                  </Button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <MoreVertical className="w-3.5 h-3.5" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-40">
+                      <DropdownMenuItem onClick={() => onSelectConversation(conv)}>
+                        <MessageSquare className="w-4 h-4 mr-2" />
+                        Open Chat
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        className="text-destructive focus:text-destructive"
+                        onClick={(e) => handleDeleteClick(e, conv.id)}
+                      >
+                        <Trash2 className="w-4 h-4 mr-2" />
+                        Delete Chat
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
               </div>
             ))
           )}
         </div>
       </ScrollArea>
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={!!deleteConfirmId} onOpenChange={() => setDeleteConfirmId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Conversation?</AlertDialogTitle>
+            <AlertDialogDescription className="space-y-3">
+              <span className="block">
+                Are you sure you want to delete "{conversationToDelete?.title || "this conversation"}"?
+              </span>
+              <div className="bg-destructive/10 border border-destructive/20 rounded-md p-3 text-sm">
+                <strong className="text-destructive block mb-2">⚠️ This action cannot be undone</strong>
+                <p className="text-muted-foreground mb-2">This will permanently delete:</p>
+                <ul className="list-disc list-inside text-muted-foreground space-y-1">
+                  <li>All messages in this conversation</li>
+                  <li>Any quotes generated in this chat</li>
+                  <li>Links to projects (if any)</li>
+                </ul>
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmDelete}
+              disabled={isDeleting}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {isDeleting ? "Deleting..." : "Delete Conversation"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };

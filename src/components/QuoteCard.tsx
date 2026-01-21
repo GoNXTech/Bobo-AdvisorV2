@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Trash2, Calendar, RefreshCw, Eye, Mail, FolderPlus, Folder, ShoppingCart } from "lucide-react";
 import {
   QuoteStage,
@@ -15,6 +16,7 @@ import { EmailQuoteModal } from "./EmailQuoteModal";
 import { AddQuoteToProjectModal } from "./AddQuoteToProjectModal";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+
 interface QuoteProduct {
   name: string;
   price: number;
@@ -44,6 +46,10 @@ interface QuoteCardProps {
   onDelete: (e: React.MouseEvent) => void;
   onStageChange: (stage: QuoteStage, note?: string) => void;
   onProjectChange?: () => void;
+  // Compare mode props
+  compareMode?: boolean;
+  isSelected?: boolean;
+  onToggleSelect?: (quoteId: string) => void;
 }
 
 const tierConfig: Record<string, { label: string; className: string }> = {
@@ -61,7 +67,16 @@ const tierConfig: Record<string, { label: string; className: string }> = {
   },
 };
 
-export const QuoteCard = ({ quote, onView, onDelete, onStageChange, onProjectChange }: QuoteCardProps) => {
+export const QuoteCard = ({ 
+  quote, 
+  onView, 
+  onDelete, 
+  onStageChange, 
+  onProjectChange,
+  compareMode = false,
+  isSelected = false,
+  onToggleSelect,
+}: QuoteCardProps) => {
   const [emailModalOpen, setEmailModalOpen] = useState(false);
   const [projectModalOpen, setProjectModalOpen] = useState(false);
   const [isSubmittingPO, setIsSubmittingPO] = useState(false);
@@ -92,6 +107,14 @@ export const QuoteCard = ({ quote, onView, onDelete, onStageChange, onProjectCha
   const expDate = new Date(quote.expires_at);
   const daysRemaining = Math.ceil((expDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
   const isExpiringSoon = daysRemaining <= 7 && daysRemaining > 0 && !isExpired;
+
+  const handleCardClick = () => {
+    if (compareMode && onToggleSelect) {
+      onToggleSelect(quote.id);
+    } else {
+      onView();
+    }
+  };
 
   const handleSubmitPO = async (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -142,15 +165,37 @@ export const QuoteCard = ({ quote, onView, onDelete, onStageChange, onProjectCha
     <>
       <Card
         className={cn(
-          "hover:shadow-md transition-all cursor-pointer group",
+          "hover:shadow-md transition-all cursor-pointer group relative",
           isExpired && "opacity-60 bg-muted/30",
-          isExpiringSoon && "border-amber-500/50 shadow-amber-500/10"
+          isExpiringSoon && "border-amber-500/50 shadow-amber-500/10",
+          compareMode && "ring-2 ring-transparent hover:ring-primary/50",
+          isSelected && "ring-2 ring-primary bg-primary/5"
         )}
-        onClick={onView}
+        onClick={handleCardClick}
       >
+        {/* Compare mode checkbox overlay */}
+        {compareMode && (
+          <div 
+            className="absolute top-3 left-3 z-10 flex items-center gap-2 bg-background/95 backdrop-blur-sm px-3 py-1.5 rounded-md shadow-sm border"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <Checkbox
+              checked={isSelected}
+              onCheckedChange={() => onToggleSelect?.(quote.id)}
+              className="h-5 w-5"
+            />
+            <span className={cn(
+              "text-xs font-medium",
+              isSelected ? "text-primary" : "text-muted-foreground"
+            )}>
+              {isSelected ? "Selected" : "Select"}
+            </span>
+          </div>
+        )}
+
         <CardHeader className="pb-2">
           <div className="flex items-start justify-between gap-4">
-            <div className="space-y-2 flex-1 min-w-0">
+            <div className={cn("space-y-2 flex-1 min-w-0", compareMode && "ml-24")}>
               <div className="flex items-center gap-2 flex-wrap">
                 <StageBadge stage={quote.stage} />
                 {quote.is_renewal && (

@@ -42,6 +42,8 @@ interface ChatHistorySidebarProps {
   onSelectConversation: (conversation: Conversation) => void;
   onNewChat: () => void;
   onConversationsLoaded?: (conversations: Conversation[]) => void;
+  onConversationDeleted?: (conversationId: string) => void;
+  deletedConversationId?: string | null;
 }
 
 export const ChatHistorySidebar = ({
@@ -49,6 +51,8 @@ export const ChatHistorySidebar = ({
   onSelectConversation,
   onNewChat,
   onConversationsLoaded,
+  onConversationDeleted,
+  deletedConversationId,
 }: ChatHistorySidebarProps) => {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [loading, setLoading] = useState(true);
@@ -59,6 +63,13 @@ export const ChatHistorySidebar = ({
   useEffect(() => {
     loadConversations();
   }, []);
+
+  // Listen for external deletion (from chat header)
+  useEffect(() => {
+    if (deletedConversationId) {
+      setConversations((prev) => prev.filter((c) => c.id !== deletedConversationId));
+    }
+  }, [deletedConversationId]);
 
   const loadConversations = async () => {
     const { data: { session } } = await supabase.auth.getSession();

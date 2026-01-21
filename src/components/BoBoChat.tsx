@@ -144,6 +144,7 @@ export const BoBoChat = ({ onClose, initialConversationId }: BoBoChatProps) => {
   // Delete confirmation state
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [isDeletingChat, setIsDeletingChat] = useState(false);
+  const [deletedConversationId, setDeletedConversationId] = useState<string | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
@@ -633,8 +634,10 @@ export const BoBoChat = ({ onClose, initialConversationId }: BoBoChatProps) => {
         throw error;
       }
 
-      // Remove from local state
-      setConversations((prev) => prev.filter((c) => c.id !== currentConversationId));
+      // Remove from local state and notify sidebar
+      const deletedId = currentConversationId;
+      setConversations((prev) => prev.filter((c) => c.id !== deletedId));
+      setDeletedConversationId(deletedId);
 
       toast({
         title: "Chat Deleted",
@@ -841,6 +844,7 @@ export const BoBoChat = ({ onClose, initialConversationId }: BoBoChatProps) => {
             onSelectConversation={handleSelectConversation}
             onNewChat={handleNewChat}
             onConversationsLoaded={handleConversationsLoaded}
+            deletedConversationId={deletedConversationId}
           />
 
           {/* Main Chat Area */}

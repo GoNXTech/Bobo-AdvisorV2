@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { format, formatDistanceToNow } from "date-fns";
 import { useNavigate } from "react-router-dom";
 import {
@@ -14,6 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
   SelectContent,
@@ -28,6 +29,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { QuoteDetailModal } from "@/components/QuoteDetailModal";
 import { BusinessCaseDetailModal } from "@/components/BusinessCaseDetailModal";
+import { QuoteComparisonModal } from "@/components/QuoteComparisonModal";
+import { useQuoteComparison } from "@/hooks/useQuoteComparison";
 import {
   MessageSquare,
   FileText,
@@ -41,6 +44,7 @@ import {
   ExternalLink,
   ChevronRight,
   ShoppingCart,
+  GitCompare,
 } from "lucide-react";
 
 import { QuoteStage, StageHistoryEntry } from "@/components/QuoteLifecycle";
@@ -118,6 +122,25 @@ export const ProjectDetailModal = ({
 
   // Submit PO state
   const [submittingPOId, setSubmittingPOId] = useState<string | null>(null);
+
+  // Quote comparison
+  const {
+    compareMode,
+    selectedQuoteIds,
+    showComparison,
+    canCompare,
+    selectionCount,
+    toggleCompareMode,
+    toggleQuoteSelection,
+    openComparison,
+    closeComparison,
+    isQuoteSelected,
+  } = useQuoteComparison();
+
+  // Get selected quotes for comparison
+  const selectedQuotesForComparison = useMemo(() => {
+    return quotes.filter(q => selectedQuoteIds.includes(q.id));
+  }, [quotes, selectedQuoteIds]) as any[];
 
   useEffect(() => {
     if (project && open) {
@@ -552,10 +575,40 @@ export const ProjectDetailModal = ({
 
                   {/* Quotes */}
                   <div className="space-y-3">
-                    <h4 className="font-medium flex items-center gap-2">
-                      <FileText className="h-4 w-4" />
-                      Quotes ({quotes.length})
-                    </h4>
+                    <div className="flex items-center justify-between">
+                      <h4 className="font-medium flex items-center gap-2">
+                        <FileText className="h-4 w-4" />
+                        Quotes ({quotes.length})
+                      </h4>
+                      {quotes.length >= 2 && (
+                        <Button
+                          variant={compareMode ? "default" : "outline"}
+                          size="sm"
+                          onClick={toggleCompareMode}
+                          className="gap-1"
+                        >
+                          <GitCompare className="h-3 w-3" />
+                          {compareMode ? "Cancel" : "Compare"}
+                        </Button>
+                      )}
+                    </div>
+                    
+                    {/* Compare notice */}
+                    {compareMode && (
+                      <div className="bg-primary/5 border border-primary/20 rounded-lg p-3 flex items-center justify-between">
+                        <span className="text-sm text-primary font-medium">
+                          {selectionCount === 0 && "Select 2 quotes"}
+                          {selectionCount === 1 && "Select 1 more"}
+                          {selectionCount === 2 && "Ready!"}
+                        </span>
+                        {canCompare && (
+                          <Button size="sm" onClick={openComparison} className="gap-1">
+                            <GitCompare className="h-3 w-3" />
+                            Compare
+                          </Button>
+                        )}
+                      </div>
+                    )}
                     {quotes.length === 0 ? (
                       <Card>
                         <CardContent className="p-4 text-center text-muted-foreground text-sm">

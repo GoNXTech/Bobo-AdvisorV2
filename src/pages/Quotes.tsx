@@ -5,13 +5,15 @@ import { Json } from "@/integrations/supabase/types";
 import { Header } from "@/components/Header";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, FileText, RefreshCw } from "lucide-react";
+import { ArrowLeft, FileText, GitCompare } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { QuoteDetailModal } from "@/components/QuoteDetailModal";
 import { BoBoChat } from "@/components/BoBoChat";
 import { QuoteCard } from "@/components/QuoteCard";
 import { QuoteFilters, StageFilter, SortOption, getFilteredQuotes, getSortedQuotes } from "@/components/QuoteFilters";
 import { QuoteStage, StageHistoryEntry } from "@/components/QuoteLifecycle";
+import { QuoteComparisonModal } from "@/components/QuoteComparisonModal";
+import { useQuoteComparison } from "@/hooks/useQuoteComparison";
 
 interface QuoteProduct {
   name: string;
@@ -53,8 +55,27 @@ const Quotes = () => {
   const [sortBy, setSortBy] = useState<SortOption>("expires_at");
   const [searchQuery, setSearchQuery] = useState("");
   
+  // Quote comparison
+  const {
+    compareMode,
+    selectedQuoteIds,
+    showComparison,
+    canCompare,
+    selectionCount,
+    toggleCompareMode,
+    toggleQuoteSelection,
+    openComparison,
+    closeComparison,
+    isQuoteSelected,
+  } = useQuoteComparison();
+  
   const navigate = useNavigate();
   const { toast } = useToast();
+
+  // Get the selected quotes for comparison
+  const selectedQuotesForComparison = useMemo(() => {
+    return quotes.filter(q => selectedQuoteIds.includes(q.id));
+  }, [quotes, selectedQuoteIds]);
 
   useEffect(() => {
     fetchQuotes();
@@ -265,17 +286,58 @@ const Quotes = () => {
       <div className="container mx-auto px-4 py-8">
         <div className="max-w-5xl mx-auto space-y-6">
           {/* Header */}
-          <div className="flex items-center gap-4">
-            <Button variant="ghost" size="icon" onClick={() => navigate("/dashboard")}>
-              <ArrowLeft className="w-5 h-5" />
-            </Button>
-            <div>
-              <h1 className="text-2xl font-bold">My Quotes</h1>
-              <p className="text-muted-foreground">
-                {quotes.length} saved quote{quotes.length !== 1 ? "s" : ""}
-              </p>
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <Button variant="ghost" size="icon" onClick={() => navigate("/dashboard")}>
+                <ArrowLeft className="w-5 h-5" />
+              </Button>
+              <div>
+                <h1 className="text-2xl font-bold">My Quotes</h1>
+                <p className="text-muted-foreground">
+                  {quotes.length} saved quote{quotes.length !== 1 ? "s" : ""}
+                </p>
+              </div>
             </div>
+            
+            {/* Compare Mode Button */}
+            {quotes.length >= 2 && (
+              <Button 
+                variant={compareMode ? "default" : "outline"} 
+                onClick={toggleCompareMode}
+                className="gap-2"
+              >
+                <GitCompare className="w-4 h-4" />
+                {compareMode ? "Cancel Compare" : "Compare Quotes"}
+              </Button>
+            )}
           </div>
+
+          {/* Compare Mode Notice */}
+          {compareMode && (
+            <div className="bg-primary/5 border border-primary/20 rounded-lg p-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <GitCompare className="w-5 h-5 text-primary" />
+                  <div>
+                    <p className="font-medium text-primary">
+                      {selectionCount === 0 && "Select 2 quotes to compare"}
+                      {selectionCount === 1 && "Select 1 more quote to compare"}
+                      {selectionCount === 2 && "Ready to compare!"}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      Click on quotes or use the checkboxes to select
+                    </p>
+                  </div>
+                </div>
+                {canCompare && (
+                  <Button onClick={openComparison} className="gap-2 bg-emerald-600 hover:bg-emerald-700">
+                    <GitCompare className="w-4 h-4" />
+                    Compare Selected ({selectionCount})
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Filters */}
           {quotes.length > 0 && (
@@ -319,10 +381,13 @@ const Quotes = () => {
                 <QuoteCard
                   key={quote.id}
                   quote={quote}
-                  onView={() => setSelectedQuote(quote)}
+                  onView={() => !compareMode && setSelectedQuote(quote)}
                   onDelete={(e) => handleDelete(e, quote.id, quote.quote_number)}
                   onStageChange={(stage, note) => updateQuoteStage(quote.id, stage, note)}
                   onProjectChange={fetchQuotes}
+                  compareMode={compareMode}
+                  isSelected={isQuoteSelected(quote.id)}
+                  onToggleSelect={toggleQuoteSelection}
                 />
               ))}
             </div>
@@ -340,6 +405,13 @@ const Quotes = () => {
           selectedQuote && updateQuoteStage(selectedQuote.id, stage, note)
         }
         onRequestNewQuote={handleRequestNewQuote}
+      />
+
+      {/* Quote Comparison Modal */}
+      <QuoteComparisonModal
+        quotes={selectedQuotesForComparison}
+        open={showComparison}
+        onClose={closeComparison}
       />
 
       {/* BoBo Chat for Business Case Generation */}

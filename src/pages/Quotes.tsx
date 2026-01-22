@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Json } from "@/integrations/supabase/types";
@@ -10,11 +10,21 @@ import { useToast } from "@/hooks/use-toast";
 import { QuoteDetailModal } from "@/components/QuoteDetailModal";
 import { BoBoChat } from "@/components/BoBoChat";
 import { QuoteCard } from "@/components/QuoteCard";
-import { QuoteFilters, StageFilter, SortOption, getFilteredQuotes, getSortedQuotes } from "@/components/QuoteFilters";
+import { StageFilter, SortOption, getFilteredQuotes, getSortedQuotes } from "@/components/QuoteFilters";
 import { QuoteStage, StageHistoryEntry } from "@/components/QuoteLifecycle";
 import { QuoteComparisonModal } from "@/components/QuoteComparisonModal";
 import { useQuoteComparison } from "@/hooks/useQuoteComparison";
-
+import { BoBoSearchBar } from "@/components/BoBoSearchBar";
+import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { ArrowUpDown, RefreshCw } from "lucide-react";
+import { cn } from "@/lib/utils";
 interface QuoteProduct {
   name: string;
   price: number;
@@ -339,17 +349,72 @@ const Quotes = () => {
             </div>
           )}
 
-          {/* Filters */}
+          {/* BoBo Search Bar */}
+          <BoBoSearchBar
+            placeholder="Ask BoBo to find quotes... (e.g., 'show Dell quotes', 'find laptops')"
+            onSearch={setSearchQuery}
+          />
+
+          {/* Filter Buttons */}
           {quotes.length > 0 && (
-            <QuoteFilters
-              activeFilter={activeFilter}
-              onFilterChange={setActiveFilter}
-              sortBy={sortBy}
-              onSortChange={setSortBy}
-              searchQuery={searchQuery}
-              onSearchChange={setSearchQuery}
-              quoteCounts={quoteCounts}
-            />
+            <div className="space-y-4">
+              <div className="flex flex-wrap gap-2">
+                {([
+                  { key: "all" as StageFilter, label: "All Quotes" },
+                  { key: "active" as StageFilter, label: "Active" },
+                  { key: "awaiting_approval" as StageFilter, label: "Awaiting Approval" },
+                  { key: "ready_to_purchase" as StageFilter, label: "Ready to Purchase" },
+                  { key: "expired" as StageFilter, label: "Expired" },
+                  { key: "renewals" as StageFilter, label: "Renewals", icon: RefreshCw },
+                ]).map((filter) => {
+                  const count = quoteCounts[filter.key];
+                  const isActive = activeFilter === filter.key;
+                  return (
+                    <Button
+                      key={filter.key}
+                      variant={isActive ? "default" : "outline"}
+                      size="sm"
+                      onClick={() => setActiveFilter(filter.key)}
+                      className={cn(
+                        "gap-1.5",
+                        isActive && "bg-gradient-hero border-0"
+                      )}
+                    >
+                      {filter.icon && <filter.icon className="w-3 h-3" />}
+                      {filter.label}
+                      {count > 0 && (
+                        <Badge
+                          variant="secondary"
+                          className={cn(
+                            "ml-1 h-5 min-w-5 px-1.5 text-xs",
+                            isActive ? "bg-white/20 text-white" : "bg-muted"
+                          )}
+                        >
+                          {count}
+                        </Badge>
+                      )}
+                    </Button>
+                  );
+                })}
+              </div>
+
+              {/* Sort Dropdown */}
+              <div className="flex items-center gap-2">
+                <ArrowUpDown className="w-4 h-4 text-muted-foreground" />
+                <span className="text-sm text-muted-foreground">Sort by:</span>
+                <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortOption)}>
+                  <SelectTrigger className="w-[180px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="expires_at">Expiration Date</SelectItem>
+                    <SelectItem value="created_at">Created Date</SelectItem>
+                    <SelectItem value="total_amount">Total Amount</SelectItem>
+                    <SelectItem value="stage">Stage</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
           )}
 
           {/* Quotes List */}

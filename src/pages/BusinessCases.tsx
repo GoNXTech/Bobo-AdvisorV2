@@ -1,11 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Header } from "@/components/Header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -22,12 +21,11 @@ import {
   DollarSign,
   Download,
   Eye,
-  Edit,
-  Search,
   Filter,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { BusinessCaseDetailModal } from "@/components/BusinessCaseDetailModal";
+import { BoBoSearchBar } from "@/components/BoBoSearchBar";
 
 interface BusinessCase {
   id: string;
@@ -199,20 +197,17 @@ const BusinessCases = () => {
             </div>
           </div>
 
+          {/* BoBo Search Bar */}
+          <BoBoSearchBar
+            placeholder="Ask BoBo to find business cases... (e.g., 'show approved cases', 'high ROI')"
+            onSearch={setSearchQuery}
+          />
+
           {/* Filters */}
           <Card className="border-none shadow-soft">
             <CardContent className="p-4">
               <div className="flex flex-col md:flex-row gap-4">
-                <div className="relative flex-1">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                  <Input
-                    placeholder="Search by project name..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="pl-9"
-                  />
-                </div>
-                <div className="flex gap-2">
+                <div className="flex gap-2 flex-1">
                   <Select value={statusFilter} onValueChange={setStatusFilter}>
                     <SelectTrigger className="w-[140px]">
                       <Filter className="w-4 h-4 mr-2" />

@@ -1,16 +1,41 @@
 import { useState, useRef, useEffect } from "react";
-import { Send, Sparkles, Loader2, User } from "lucide-react";
+import { Send, Sparkles, Loader2, User, FolderOpen, FileText, TrendingUp, CheckCircle2, ExternalLink, Scale } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Badge } from "@/components/ui/badge";
+import { useNavigate } from "react-router-dom";
+import { parseQuoteOptions, shouldShowQuoteOptions } from "@/lib/parseQuoteOptions";
+import { QuoteOption } from "@/components/QuoteOptionsView";
+import { QuoteComparisonModal } from "@/components/QuoteComparisonModal";
 
 interface Message {
   id: string;
-  role: "user" | "assistant";
+  role: "user" | "assistant" | "system";
   content: string;
   created_at: string;
+  hasProducts?: boolean;
+  quoteId?: string;
+  businessCaseId?: string;
+}
+
+interface ProjectQuote {
+  id: string;
+  quote_number: string;
+  products: any;
+  total_amount: number;
+  stage: string;
+  expires_at: string;
+  created_at: string;
+  status: string;
+  notes: string | null;
+  stage_history: any[];
+  is_renewal?: boolean;
+  budget_cycle?: string | null;
+  project_id?: string | null;
+  project_name?: string | null;
 }
 
 const QUICK_ACTIONS = [
@@ -19,36 +44,145 @@ const QUICK_ACTIONS = [
   { label: "📊 Generate a business case", prompt: "Generate a business case for new technology" },
 ];
 
+// Generate project name from first message
+function generateProjectName(message: string): string {
+  const lowerMessage = message.toLowerCase();
+  
+  if (lowerMessage.includes("laptop")) return "Laptop Purchase";
+  if (lowerMessage.includes("server")) return "Server Upgrade";
+  if (lowerMessage.includes("security") || lowerMessage.includes("endpoint")) return "Security Solution";
+  if (lowerMessage.includes("office") || lowerMessage.includes("keyboard") || lowerMessage.includes("mouse")) return "Office Equipment";
+  if (lowerMessage.includes("network")) return "Network Infrastructure";
+  if (lowerMessage.includes("software")) return "Software Acquisition";
+  
+  // Default: use first 40 chars
+  const cleaned = message.substring(0, 40).trim();
+  return cleaned.length > 0 ? cleaned : "New Technology Project";
+}
+
+// Detect if message contains product recommendations
+function detectProductRecommendations(content: string): boolean {
+  const productKeywords = [
+    "recommend", "suggest", "option", "dell", "hp", "lenovo", "macbook",
+    "laptop", "server", "price", "cost", "$", "msrp", "logitech",
+    "crowdstrike", "microsoft defender", "sentinelone"
+  ];
+  
+  const lowerContent = content.toLowerCase();
+  const matchCount = productKeywords.filter(keyword => lowerContent.includes(keyword)).length;
+  
+  // Need at least 2 keyword matches to suggest it has product recommendations
+  return matchCount >= 2;
+}
+
 export const DashboardBoBoInput = () => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputMessage, setInputMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [currentProjectId, setCurrentProjectId] = useState<string | null>(null);
+  const [currentProjectName, setCurrentProjectName] = useState("");
+  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [projectQuotes, setProjectQuotes] = useState<ProjectQuote[]>([]);
+  const [showComparisonModal, setShowComparisonModal] = useState(false);
+  const [generatingQuote, setGeneratingQuote] = useState(false);
+  const [generatingBusinessCase, setGeneratingBusinessCase] = useState(false);
+  
   const inputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
+  const navigate = useNavigate();
 
   // Auto-scroll to bottom when messages change
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isLoading]);
 
+  // Load project quotes when project changes
+  useEffect(() => {
+    if (currentProjectId) {
+      loadProjectQuotes(currentProjectId);
+    }
+  }, [currentProjectId]);
+
+  const loadProjectQuotes = async (projectId: string) => {
+    const { data, error } = await supabase
+      .from("quotes")
+      .select("*")
+      .eq("project_id", projectId)
+      .order("created_at", { ascending: false });
+
+    if (!error && data) {
+      setProjectQuotes(data as ProjectQuote[]);
+    }
+  };
+
+  const createProjectFromConversation = async (projectName: string): Promise<{ id: string; name: string }> => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) throw new Error("Not authenticated");
+
+    const { data: project, error } = await supabase
+      .from("projects")
+      .insert({
+        user_id: user.id,
+        name: projectName,
+        status: "planning",
+        description: `Auto-created from BoBo AI conversation`,
+        status_history: [{
+          status: "planning",
+          changed_at: new Date().toISOString(),
+          note: "Project created from BoBo conversation"
+        }]
+      })
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    return { id: project.id, name: project.name };
+  };
+
+  const createOrUpdateConversation = async (projectId: string, msgs: Message[]) => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+
+    const conversationMessages = msgs.map(m => ({
+      role: m.role,
+      content: m.content,
+      created_at: m.created_at
+    }));
+
+    if (conversationId) {
+      // Update existing conversation
+      await supabase
+        .from("conversations")
+        .update({
+          messages: conversationMessages,
+          updated_at: new Date().toISOString()
+        })
+        .eq("id", conversationId);
+    } else {
+      // Create new conversation
+      const { data, error } = await supabase
+        .from("conversations")
+        .insert({
+          user_id: user.id,
+          project_id: projectId,
+          messages: conversationMessages
+        })
+        .select()
+        .single();
+
+      if (!error && data) {
+        setConversationId(data.id);
+      }
+    }
+  };
+
   const handleSendMessage = async () => {
     if (!inputMessage.trim() || isLoading) return;
 
     const userMessageContent = inputMessage.trim();
     
-    // Add user message to display immediately
-    const userMessage: Message = {
-      id: `user-${Date.now()}`,
-      role: "user",
-      content: userMessageContent,
-      created_at: new Date().toISOString(),
-    };
-
-    setMessages((prev) => [...prev, userMessage]);
-    setInputMessage("");
-    setIsLoading(true);
-
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
@@ -60,11 +194,40 @@ export const DashboardBoBoInput = () => {
         return;
       }
 
+      // AUTO-CREATE PROJECT if first message
+      let projectId = currentProjectId;
+      if (!projectId) {
+        const projectName = generateProjectName(userMessageContent);
+        const newProject = await createProjectFromConversation(projectName);
+        
+        projectId = newProject.id;
+        setCurrentProjectId(newProject.id);
+        setCurrentProjectName(newProject.name);
+        
+        toast({
+          title: "Project Created",
+          description: `Created project: "${newProject.name}"`,
+        });
+      }
+
+      // Add user message to display immediately
+      const userMessage: Message = {
+        id: `user-${Date.now()}`,
+        role: "user",
+        content: userMessageContent,
+        created_at: new Date().toISOString(),
+      };
+
+      const updatedMessages = [...messages, userMessage];
+      setMessages(updatedMessages);
+      setInputMessage("");
+      setIsLoading(true);
+
       // Build conversation history for API
-      const conversationHistory = [
-        ...messages.map((m) => ({ role: m.role, content: m.content })),
-        { role: "user", content: userMessageContent },
-      ];
+      const conversationHistory = updatedMessages.map((m) => ({ 
+        role: m.role === "system" ? "assistant" : m.role, 
+        content: m.content 
+      }));
 
       // Call BoBo AI edge function
       const { data, error } = await supabase.functions.invoke("bobo-chat", {
@@ -83,9 +246,16 @@ export const DashboardBoBoInput = () => {
         role: "assistant",
         content: data.response,
         created_at: new Date().toISOString(),
+        hasProducts: detectProductRecommendations(data.response),
       };
 
-      setMessages((prev) => [...prev, assistantMessage]);
+      const finalMessages = [...updatedMessages, assistantMessage];
+      setMessages(finalMessages);
+
+      // Save conversation to project
+      if (projectId) {
+        await createOrUpdateConversation(projectId, finalMessages);
+      }
 
     } catch (error: any) {
       console.error("Error getting BoBo response:", error);
@@ -94,10 +264,169 @@ export const DashboardBoBoInput = () => {
         description: error.message || "Failed to get response from BoBo. Please try again.",
         variant: "destructive",
       });
-      // Remove the user message if we failed to get a response
-      setMessages((prev) => prev.filter((m) => m.id !== userMessage.id));
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleGenerateQuote = async (messageContent: string) => {
+    if (!currentProjectId) return;
+    
+    setGeneratingQuote(true);
+    
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Not authenticated");
+
+      // Parse products from the conversation
+      const allMessages = messages.map(m => ({ role: m.role, content: m.content }));
+      const quoteSummary = parseQuoteOptions(allMessages);
+      
+      if (!quoteSummary || quoteSummary.recommendations.length === 0) {
+        // Fallback: create a simple quote from the message
+        toast({
+          title: "Generating Quote",
+          description: "Creating quote from conversation context...",
+        });
+      }
+
+      const products = quoteSummary?.recommendations.map((r: QuoteOption) => ({
+        name: r.productName,
+        price: r.price,
+        msrp: r.msrp,
+        tier: r.tier,
+        specifications: r.specifications
+      })) || [{
+        name: currentProjectName,
+        price: 0,
+        msrp: 0,
+        tier: "standard",
+        specifications: {}
+      }];
+
+      const totalAmount = products.reduce((sum: number, p: any) => sum + p.price, 0);
+      const quoteNumber = `NXT-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+
+      const { data: quote, error: quoteError } = await supabase
+        .from("quotes")
+        .insert({
+          user_id: user.id,
+          project_id: currentProjectId,
+          quote_number: quoteNumber,
+          products: products,
+          total_amount: totalAmount,
+          stage: "received",
+          status: "active",
+          expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+          stage_history: [{
+            stage: "received",
+            changed_at: new Date().toISOString(),
+            note: "Quote generated from BoBo AI conversation"
+          }],
+          conversation_id: conversationId
+        })
+        .select()
+        .single();
+
+      if (quoteError) throw quoteError;
+
+      // Add system message
+      const systemMsg: Message = {
+        id: `system-${Date.now()}`,
+        role: "system",
+        content: `✅ Quote ${quoteNumber} has been generated and saved to your project.`,
+        quoteId: quote.id,
+        created_at: new Date().toISOString()
+      };
+
+      setMessages(prev => [...prev, systemMsg]);
+      
+      // Reload project quotes
+      loadProjectQuotes(currentProjectId);
+
+      toast({
+        title: "Quote Generated",
+        description: `Quote ${quoteNumber} created successfully`,
+      });
+
+    } catch (error: any) {
+      console.error("Error generating quote:", error);
+      toast({
+        title: "Error",
+        description: error.message || "Failed to generate quote.",
+        variant: "destructive",
+      });
+    } finally {
+      setGeneratingQuote(false);
+    }
+  };
+
+  const handleGenerateBusinessCase = async (messageContent: string) => {
+    if (!currentProjectId) return;
+    
+    setGeneratingBusinessCase(true);
+    
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Not authenticated");
+
+      // Parse products from the conversation
+      const allMessages = messages.map(m => ({ role: m.role, content: m.content }));
+      const quoteSummary = parseQuoteOptions(allMessages);
+      
+      const products = quoteSummary?.recommendations || [];
+      const totalInvestment = products.reduce((sum: number, p: QuoteOption) => sum + p.price, 0);
+
+      // Generate business case using the conversation context
+      const { data: businessCase, error: bcError } = await supabase
+        .from("business_cases")
+        .insert({
+          user_id: user.id,
+          project_id: currentProjectId,
+          project_name: currentProjectName,
+          status: "draft",
+          total_investment: totalInvestment || 5000,
+          annual_savings: Math.round((totalInvestment || 5000) * 0.25), // Estimate 25% savings
+          roi_percentage: 25,
+          payback_period: 12,
+          executive_summary: `Business case for ${currentProjectName}. This investment addresses the technology needs identified in the BoBo AI consultation.`,
+          proposed_solution: products.length > 0 
+            ? `Recommended solution includes: ${products.map((p: QuoteOption) => p.productName).join(", ")}`
+            : `Technology solution to address ${currentProjectName} requirements.`,
+          productivity_improvements: "Improved efficiency and reduced manual processes.",
+          risk_mitigation: "Modern technology reduces security and operational risks.",
+          competitive_advantage: "Stay ahead with up-to-date technology infrastructure.",
+        })
+        .select()
+        .single();
+
+      if (bcError) throw bcError;
+
+      // Add system message
+      const systemMsg: Message = {
+        id: `system-${Date.now()}`,
+        role: "system",
+        content: `✅ Business case has been generated with ROI analysis and saved to your project.`,
+        businessCaseId: businessCase.id,
+        created_at: new Date().toISOString()
+      };
+
+      setMessages(prev => [...prev, systemMsg]);
+
+      toast({
+        title: "Business Case Generated",
+        description: "Business case created successfully",
+      });
+
+    } catch (error: any) {
+      console.error("Error generating business case:", error);
+      toast({
+        title: "Error",
+        description: error.message || "Failed to generate business case.",
+        variant: "destructive",
+      });
+    } finally {
+      setGeneratingBusinessCase(false);
     }
   };
 
@@ -117,14 +446,61 @@ export const DashboardBoBoInput = () => {
 
   const hasConversation = messages.length > 0;
 
+  // Format quotes for comparison modal
+  const quotesForComparison = projectQuotes.map(q => ({
+    ...q,
+    stage_history: q.stage_history || [],
+    project_name: currentProjectName
+  }));
+
   return (
-    <div className="bg-card rounded-xl shadow-medium border border-border overflow-hidden">
+    <div className="bg-card rounded-xl shadow-medium border border-border overflow-hidden relative">
+      {/* Project Indicator */}
+      {currentProjectId && (
+        <div className="flex items-center justify-between px-4 py-3 bg-primary/5 border-b border-border">
+          <div className="flex items-center gap-2">
+            <FolderOpen className="w-4 h-4 text-primary" />
+            <span className="text-sm font-medium text-foreground">Project: {currentProjectName}</span>
+            {projectQuotes.length > 0 && (
+              <Badge variant="secondary" className="text-xs">
+                {projectQuotes.length} quote{projectQuotes.length !== 1 ? "s" : ""}
+              </Badge>
+            )}
+          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => navigate(`/projects`)}
+            className="text-xs gap-1 h-7"
+          >
+            View <ExternalLink className="w-3 h-3" />
+          </Button>
+        </div>
+      )}
+
       {/* Messages Area */}
       <div className={`${hasConversation ? "block" : "hidden"}`}>
-        <ScrollArea className="h-[300px] p-4">
+        <ScrollArea className="h-[350px] p-4">
           <div className="space-y-4">
             {messages.map((msg) => (
-              <MessageBubble key={msg.id} message={msg} />
+              msg.role === "system" ? (
+                <SystemMessage 
+                  key={msg.id} 
+                  message={msg} 
+                  onViewQuote={() => msg.quoteId && navigate(`/quotes`)}
+                  onViewBusinessCase={() => msg.businessCaseId && navigate(`/business-cases`)}
+                  onViewProject={() => currentProjectId && navigate(`/projects`)}
+                />
+              ) : (
+                <MessageBubble 
+                  key={msg.id} 
+                  message={msg}
+                  onGenerateQuote={() => handleGenerateQuote(msg.content)}
+                  onGenerateBusinessCase={() => handleGenerateBusinessCase(msg.content)}
+                  generatingQuote={generatingQuote}
+                  generatingBusinessCase={generatingBusinessCase}
+                />
+              )
             ))}
             {isLoading && <TypingIndicator />}
             <div ref={messagesEndRef} />
@@ -140,7 +516,7 @@ export const DashboardBoBoInput = () => {
           </div>
           <h3 className="font-semibold text-lg text-foreground mb-1">BoBo AI</h3>
           <p className="text-sm text-muted-foreground">
-            Always available to help with technology recommendations
+            Ask me anything! I'll create a project and help you find the perfect technology solutions.
           </p>
         </div>
       )}
@@ -188,13 +564,52 @@ export const DashboardBoBoInput = () => {
           </div>
         )}
       </div>
+
+      {/* Floating Compare Bar - Shows when 2+ quotes exist */}
+      {projectQuotes.length >= 2 && (
+        <div className="absolute bottom-24 left-1/2 -translate-x-1/2 z-10 animate-in slide-in-from-bottom-4">
+          <div className="flex items-center gap-3 px-4 py-2 bg-card border-2 border-primary rounded-full shadow-lg">
+            <span className="text-sm font-medium">{projectQuotes.length} quotes in project</span>
+            <Button
+              size="sm"
+              onClick={() => setShowComparisonModal(true)}
+              className="gap-1 h-7"
+            >
+              <Scale className="w-3 h-3" />
+              Compare
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Quote Comparison Modal */}
+      {showComparisonModal && projectQuotes.length >= 2 && (
+        <QuoteComparisonModal
+          quotes={quotesForComparison.slice(0, 2) as any}
+          open={showComparisonModal}
+          onClose={() => setShowComparisonModal(false)}
+        />
+      )}
     </div>
   );
 };
 
-// Message bubble component for inline display
-function MessageBubble({ message }: { message: Message }) {
+// Message bubble component with action buttons
+function MessageBubble({ 
+  message, 
+  onGenerateQuote, 
+  onGenerateBusinessCase,
+  generatingQuote,
+  generatingBusinessCase
+}: { 
+  message: Message;
+  onGenerateQuote?: () => void;
+  onGenerateBusinessCase?: () => void;
+  generatingQuote?: boolean;
+  generatingBusinessCase?: boolean;
+}) {
   const isUser = message.role === "user";
+  const showActions = !isUser && message.hasProducts;
 
   return (
     <div className={`flex gap-3 ${isUser ? "flex-row-reverse" : ""}`}>
@@ -210,14 +625,89 @@ function MessageBubble({ message }: { message: Message }) {
       </div>
 
       {/* Message Content */}
-      <div
-        className={`max-w-[80%] rounded-2xl px-4 py-3 ${
-          isUser
-            ? "bg-primary text-primary-foreground rounded-br-md"
-            : "bg-card border border-border text-foreground rounded-bl-md"
-        }`}
-      >
-        <p className="text-sm whitespace-pre-wrap leading-relaxed">{message.content}</p>
+      <div className={`max-w-[80%] ${isUser ? "" : ""}`}>
+        <div
+          className={`rounded-2xl px-4 py-3 ${
+            isUser
+              ? "bg-primary text-primary-foreground rounded-br-md"
+              : "bg-card border border-border text-foreground rounded-bl-md"
+          }`}
+        >
+          <p className="text-sm whitespace-pre-wrap leading-relaxed">{message.content}</p>
+        </div>
+
+        {/* Action Buttons for product recommendations */}
+        {showActions && (
+          <div className="flex gap-2 mt-2 ml-1">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={onGenerateQuote}
+              disabled={generatingQuote}
+              className="h-7 text-xs gap-1"
+            >
+              {generatingQuote ? (
+                <Loader2 className="w-3 h-3 animate-spin" />
+              ) : (
+                <FileText className="w-3 h-3" />
+              )}
+              Generate Quote
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={onGenerateBusinessCase}
+              disabled={generatingBusinessCase}
+              className="h-7 text-xs gap-1"
+            >
+              {generatingBusinessCase ? (
+                <Loader2 className="w-3 h-3 animate-spin" />
+              ) : (
+                <TrendingUp className="w-3 h-3" />
+              )}
+              Business Case
+            </Button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// System message component for confirmations
+function SystemMessage({ 
+  message,
+  onViewQuote,
+  onViewBusinessCase,
+  onViewProject
+}: { 
+  message: Message;
+  onViewQuote?: () => void;
+  onViewBusinessCase?: () => void;
+  onViewProject?: () => void;
+}) {
+  return (
+    <div className="flex gap-3">
+      <div className="w-8 h-8 rounded-full bg-accent text-accent-foreground flex items-center justify-center flex-shrink-0">
+        <CheckCircle2 className="w-4 h-4" />
+      </div>
+      <div className="flex-1 bg-accent/10 border border-accent/20 rounded-lg px-4 py-3">
+        <p className="text-sm text-foreground">{message.content}</p>
+        <div className="flex gap-2 mt-2">
+          {message.quoteId && (
+            <Button size="sm" variant="ghost" onClick={onViewQuote} className="h-6 text-xs">
+              View Quote
+            </Button>
+          )}
+          {message.businessCaseId && (
+            <Button size="sm" variant="ghost" onClick={onViewBusinessCase} className="h-6 text-xs">
+              View Business Case
+            </Button>
+          )}
+          <Button size="sm" variant="ghost" onClick={onViewProject} className="h-6 text-xs">
+            View Project
+          </Button>
+        </div>
       </div>
     </div>
   );

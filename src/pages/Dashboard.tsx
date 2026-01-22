@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Header } from "@/components/Header";
 import { Card, CardContent } from "@/components/ui/card";
-import { FileText, Calculator, FolderKanban } from "lucide-react";
+import { FileText, Calculator, FolderKanban, MessageSquare } from "lucide-react";
 import { DashboardBoBoInput } from "@/components/DashboardBoBoInput";
 
 const Dashboard = () => {
@@ -76,18 +76,36 @@ const Dashboard = () => {
             <DashboardBoBoInput />
           </div>
 
-          {/* Quick Actions - Only 3 Cards */}
-          <div className="grid md:grid-cols-3 gap-6">
+          {/* Dashboard Widgets - 2x2 Grid */}
+          <div className="grid grid-cols-2 gap-4">
+            {/* Row 1 */}
+            <Card
+              className="border-none shadow-soft hover:shadow-medium transition-all cursor-pointer group"
+              onClick={() => navigate("/dashboard")}
+            >
+              <CardContent className="p-6 space-y-3">
+                <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <MessageSquare className="w-6 h-6 text-primary" />
+                </div>
+                <div>
+                  <h3 className="font-semibold text-foreground">Chat History</h3>
+                  <p className="text-sm text-muted-foreground">
+                    View past conversations
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+
             <Card
               className="border-none shadow-soft hover:shadow-medium transition-all cursor-pointer group"
               onClick={() => navigate("/quotes")}
             >
               <CardContent className="p-6 space-y-3">
-                <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform">
-                  <FileText className="w-6 h-6 text-primary" />
+                <div className="w-12 h-12 bg-secondary/10 rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <FileText className="w-6 h-6 text-secondary" />
                 </div>
                 <div>
-                  <h3 className="font-semibold text-foreground">View My Quotes</h3>
+                  <h3 className="font-semibold text-foreground">Quotes</h3>
                   <p className="text-sm text-muted-foreground">
                     {quoteCount} saved quote{quoteCount !== 1 ? "s" : ""}
                   </p>
@@ -95,23 +113,7 @@ const Dashboard = () => {
               </CardContent>
             </Card>
 
-            <Card
-              className="border-none shadow-soft hover:shadow-medium transition-all cursor-pointer group"
-              onClick={() => navigate("/projects")}
-            >
-              <CardContent className="p-6 space-y-3">
-                <div className="w-12 h-12 bg-secondary/10 rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform">
-                  <FolderKanban className="w-6 h-6 text-secondary" />
-                </div>
-                <div>
-                  <h3 className="font-semibold text-foreground">Projects</h3>
-                  <p className="text-sm text-muted-foreground">
-                    {projectCount} project{projectCount !== 1 ? "s" : ""}
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
-
+            {/* Row 2 */}
             <Card
               className="border-none shadow-soft hover:shadow-medium transition-all cursor-pointer group"
               onClick={() => navigate("/business-cases")}
@@ -124,6 +126,23 @@ const Dashboard = () => {
                   <h3 className="font-semibold text-foreground">Business Cases</h3>
                   <p className="text-sm text-muted-foreground">
                     {businessCaseCount} saved case{businessCaseCount !== 1 ? "s" : ""}
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card
+              className="border-none shadow-soft hover:shadow-medium transition-all cursor-pointer group"
+              onClick={() => navigate("/projects")}
+            >
+              <CardContent className="p-6 space-y-3">
+                <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <FolderKanban className="w-6 h-6 text-primary" />
+                </div>
+                <div>
+                  <h3 className="font-semibold text-foreground">Projects</h3>
+                  <p className="text-sm text-muted-foreground">
+                    {projectCount} project{projectCount !== 1 ? "s" : ""}
                   </p>
                 </div>
               </CardContent>

@@ -4,12 +4,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { Header } from "@/components/Header";
 import { Card, CardContent } from "@/components/ui/card";
 import { FileText, Calculator, FolderKanban } from "lucide-react";
-import { BoBoChat } from "@/components/BoBoChat";
 import { DashboardBoBoInput } from "@/components/DashboardBoBoInput";
 
 const Dashboard = () => {
-  const [showFullChat, setShowFullChat] = useState(false);
-  const [initialConversationId, setInitialConversationId] = useState<string | null>(null);
   const [profile, setProfile] = useState<any>(null);
   const [quoteCount, setQuoteCount] = useState(0);
   const [businessCaseCount, setBusinessCaseCount] = useState(0);
@@ -57,16 +54,6 @@ const Dashboard = () => {
     setProjectCount(projectsResult.count || 0);
   };
 
-  const handleChatStarted = (conversationId: string) => {
-    setInitialConversationId(conversationId);
-    setShowFullChat(true);
-  };
-
-  const handleCloseChat = () => {
-    setShowFullChat(false);
-    setInitialConversationId(null);
-  };
-
   return (
     <div className="min-h-screen bg-background">
       <Header />
@@ -85,8 +72,8 @@ const Dashboard = () => {
               </p>
             </div>
 
-            {/* Always-On BoBo AI Chat Interface */}
-            <DashboardBoBoInput onChatStarted={handleChatStarted} />
+            {/* Always-On BoBo AI Chat Interface - Conversations stay here */}
+            <DashboardBoBoInput />
           </div>
 
           {/* Quick Actions - Only 3 Cards */}
@@ -161,14 +148,6 @@ const Dashboard = () => {
           </Card>
         </div>
       </div>
-
-      {/* Full BoBo Chat Overlay - Opens when user sends a message */}
-      {showFullChat && (
-        <BoBoChat 
-          onClose={handleCloseChat} 
-          initialConversationId={initialConversationId}
-        />
-      )}
     </div>
   );
 };

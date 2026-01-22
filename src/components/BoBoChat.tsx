@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { X, Send, Bot, User as UserIcon, Loader2, LayoutGrid, MoreVertical, Trash2 } from "lucide-react";
+import { X, Send, Bot, User as UserIcon, Loader2, LayoutGrid, MoreVertical, Trash2, Sparkles } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { QuoteOptionsView, QuoteOption, QuoteSummary } from "@/components/QuoteOptionsView";
@@ -41,6 +41,13 @@ import {
   ProjectContextProject,
   ProjectContextStats,
 } from "@/components/ProjectContextBanner";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { MobileChatHeader } from "@/components/mobile/MobileChatHeader";
+import { MobileMessageBubble } from "@/components/mobile/MobileMessageBubble";
+import { MobileTypingIndicator } from "@/components/mobile/MobileTypingIndicator";
+import { MobileChatInput } from "@/components/mobile/MobileChatInput";
+import { MobileChatSidebar } from "@/components/mobile/MobileChatSidebar";
+import { cn } from "@/lib/utils";
 
 interface BoBoChatProps {
   onClose: () => void;
@@ -124,6 +131,7 @@ const extractProjectName = (message: string): string | null => {
 
 export const BoBoChat = ({ onClose, initialConversationId }: BoBoChatProps) => {
   const navigate = useNavigate();
+  const isMobile = useIsMobile();
 
   const [messages, setMessages] = useState<Message[]>([INITIAL_MESSAGE]);
   const [input, setInput] = useState("");
@@ -132,6 +140,7 @@ export const BoBoChat = ({ onClose, initialConversationId }: BoBoChatProps) => {
   const [quoteSummary, setQuoteSummary] = useState<QuoteSummary | null>(null);
   const [currentConversationId, setCurrentConversationId] = useState<string | null>(null);
   const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [showMobileSidebar, setShowMobileSidebar] = useState(false);
 
   const [currentProject, setCurrentProject] = useState<ProjectContextProject | null>(null);
   const [currentProjectStats, setCurrentProjectStats] = useState<ProjectContextStats | null>(null);
@@ -534,11 +543,10 @@ export const BoBoChat = ({ onClose, initialConversationId }: BoBoChatProps) => {
     setConversations(loadedConversations);
   };
 
-  const handleSend = async () => {
-    if (!input.trim() || loading) return;
+  const handleSendMessage = async (messageText: string) => {
+    if (!messageText.trim() || loading) return;
 
-    const userMessage = input.trim();
-    setInput("");
+    const userMessage = messageText.trim();
 
     const messagesToSend: Message[] = [...messages, { role: "user", content: userMessage }];
     setMessages(messagesToSend);
@@ -561,6 +569,13 @@ export const BoBoChat = ({ onClose, initialConversationId }: BoBoChatProps) => {
     }
 
     await sendToAI(messagesToSend);
+  };
+
+  const handleSend = async () => {
+    if (!input.trim() || loading) return;
+    const msg = input.trim();
+    setInput("");
+    await handleSendMessage(msg);
   };
 
   const handleConfirmLinkProject = async (project: ProjectMatch) => {
@@ -833,7 +848,137 @@ export const BoBoChat = ({ onClose, initialConversationId }: BoBoChatProps) => {
     );
   }
 
-  // Show chat view with sidebar
+  // Mobile Layout
+  if (isMobile) {
+    return (
+      <>
+        <div className="fixed inset-0 bg-background z-50 flex flex-col mobile-chat-container">
+          {/* Mobile Header */}
+          <MobileChatHeader
+            onBack={onClose}
+            onMenuOpen={() => setShowMobileSidebar(true)}
+          />
+
+          {/* Project Banner */}
+          {currentProject && (
+            <ProjectContextBanner
+              project={currentProject}
+              stats={currentProjectStats}
+              onViewProject={() => {
+                navigate("/projects");
+                onClose();
+              }}
+              onUnlink={unlinkConversationFromProject}
+            />
+          )}
+
+          {/* Messages Area */}
+          <div className="flex-1 overflow-y-auto px-4 py-4 bg-muted/30">
+            <div className="flex flex-col gap-3">
+              {messages.map((message, index) => (
+                <MobileMessageBubble key={index} message={message} />
+              ))}
+              {loading && <MobileTypingIndicator />}
+              <div ref={messagesEndRef} />
+            </div>
+          </div>
+
+          {/* Quote Options Prompt */}
+          {hasQuoteOptions && !loading && (
+            <div className="mx-4 mb-2 p-3 bg-primary/5 border border-primary/20 rounded-lg flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <LayoutGrid className="w-4 h-4 text-primary" />
+                <span className="text-sm font-medium">
+                  {quoteSummary!.recommendations.length} options
+                </span>
+              </div>
+              <Button size="sm" onClick={handleViewQuotes}>
+                View Quotes
+              </Button>
+            </div>
+          )}
+
+          {/* Mobile Input */}
+          <MobileChatInput
+            onSend={handleSendMessage}
+            disabled={loading}
+          />
+        </div>
+
+        {/* Mobile Sidebar */}
+        <MobileChatSidebar
+          isOpen={showMobileSidebar}
+          onClose={() => setShowMobileSidebar(false)}
+          onNewChat={() => {
+            handleNewChat();
+            setShowMobileSidebar(false);
+          }}
+          onSelectConversation={(conv) => {
+            handleSelectConversation(conv);
+            setShowMobileSidebar(false);
+          }}
+          activeConversationId={currentConversationId}
+          deletedConversationId={deletedConversationId}
+        />
+
+        {/* Dialogs */}
+        <Dialog open={projectLinkDialogOpen} onOpenChange={setProjectLinkDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Link to project?</DialogTitle>
+              <DialogDescription>
+                Detected project: <span className="font-medium">{projectLinkQuery}</span>
+              </DialogDescription>
+            </DialogHeader>
+            {projectLinkMatches.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No matching project found.</p>
+            ) : (
+              <div className="space-y-2">
+                {projectLinkMatches.slice(0, 3).map((p) => (
+                  <button
+                    key={p.id}
+                    className="w-full text-left rounded-md border p-3 hover:bg-muted transition-colors"
+                    onClick={() => handleConfirmLinkProject(p)}
+                  >
+                    <div className="font-medium truncate">{p.name}</div>
+                    <div className="text-xs text-muted-foreground">Match {p.score}%</div>
+                  </button>
+                ))}
+              </div>
+            )}
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setProjectLinkDialogOpen(false)}>
+                Cancel
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete Conversation?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This will permanently delete all messages and quotes in this chat.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={isDeletingChat}>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={handleDeleteCurrentChat}
+                disabled={isDeletingChat}
+                className="bg-destructive text-destructive-foreground"
+              >
+                {isDeletingChat ? "Deleting..." : "Delete"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </>
+    );
+  }
+
+  // Desktop Layout - Show chat view with sidebar
   return (
     <>
       <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">

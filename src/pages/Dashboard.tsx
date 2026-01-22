@@ -83,8 +83,8 @@ const Dashboard = () => {
               className="border-none shadow-soft hover:shadow-medium transition-all cursor-pointer group"
               onClick={() => navigate("/dashboard")}
             >
-              <CardContent className="p-6 space-y-3">
-                <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform">
+              <CardContent className="p-6 flex items-center gap-4">
+                <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform flex-shrink-0">
                   <MessageSquare className="w-6 h-6 text-primary" />
                 </div>
                 <div>
@@ -100,8 +100,8 @@ const Dashboard = () => {
               className="border-none shadow-soft hover:shadow-medium transition-all cursor-pointer group"
               onClick={() => navigate("/quotes")}
             >
-              <CardContent className="p-6 space-y-3">
-                <div className="w-12 h-12 bg-secondary/10 rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform">
+              <CardContent className="p-6 flex items-center gap-4">
+                <div className="w-12 h-12 bg-secondary/10 rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform flex-shrink-0">
                   <FileText className="w-6 h-6 text-secondary" />
                 </div>
                 <div>
@@ -118,8 +118,8 @@ const Dashboard = () => {
               className="border-none shadow-soft hover:shadow-medium transition-all cursor-pointer group"
               onClick={() => navigate("/business-cases")}
             >
-              <CardContent className="p-6 space-y-3">
-                <div className="w-12 h-12 bg-accent/10 rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform">
+              <CardContent className="p-6 flex items-center gap-4">
+                <div className="w-12 h-12 bg-accent/10 rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform flex-shrink-0">
                   <Calculator className="w-6 h-6 text-accent" />
                 </div>
                 <div>
@@ -135,8 +135,8 @@ const Dashboard = () => {
               className="border-none shadow-soft hover:shadow-medium transition-all cursor-pointer group"
               onClick={() => navigate("/projects")}
             >
-              <CardContent className="p-6 space-y-3">
-                <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform">
+              <CardContent className="p-6 flex items-center gap-4">
+                <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform flex-shrink-0">
                   <FolderKanban className="w-6 h-6 text-primary" />
                 </div>
                 <div>

@@ -3,12 +3,13 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Header } from "@/components/Header";
 import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { MessageSquare, FileText, User, Calculator, FolderKanban } from "lucide-react";
+import { FileText, Calculator, FolderKanban } from "lucide-react";
 import { BoBoChat } from "@/components/BoBoChat";
+import { DashboardBoBoInput } from "@/components/DashboardBoBoInput";
 
 const Dashboard = () => {
-  const [showChat, setShowChat] = useState(false);
+  const [showFullChat, setShowFullChat] = useState(false);
+  const [initialConversationId, setInitialConversationId] = useState<string | null>(null);
   const [profile, setProfile] = useState<any>(null);
   const [quoteCount, setQuoteCount] = useState(0);
   const [businessCaseCount, setBusinessCaseCount] = useState(0);
@@ -56,48 +57,50 @@ const Dashboard = () => {
     setProjectCount(projectsResult.count || 0);
   };
 
+  const handleChatStarted = (conversationId: string) => {
+    setInitialConversationId(conversationId);
+    setShowFullChat(true);
+  };
+
+  const handleCloseChat = () => {
+    setShowFullChat(false);
+    setInitialConversationId(null);
+  };
+
   return (
     <div className="min-h-screen bg-background">
       <Header />
 
       <div className="container mx-auto px-4 py-8">
-        <div className="max-w-6xl mx-auto space-y-8">
-          {/* Welcome Section */}
+        <div className="max-w-4xl mx-auto space-y-8">
+          {/* Hero Section with Always-On BoBo AI */}
           <div className="animate-fade-in">
-            <h1 className="text-3xl font-bold mb-2">
-              Welcome back{profile?.full_name ? `, ${profile.full_name}` : ""}!
-            </h1>
-            <p className="text-muted-foreground">
-              What can we help you find today?
-            </p>
+            {/* Welcome Text */}
+            <div className="mb-6">
+              <h1 className="text-3xl font-bold mb-2 text-foreground">
+                Welcome back{profile?.full_name ? `, ${profile.full_name}` : ""}!
+              </h1>
+              <p className="text-muted-foreground">
+                What can we help you find today?
+              </p>
+            </div>
+
+            {/* Always-On BoBo AI Chat Interface */}
+            <DashboardBoBoInput onChatStarted={handleChatStarted} />
           </div>
 
-          {/* Quick Actions */}
-          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+          {/* Quick Actions - Only 3 Cards */}
+          <div className="grid md:grid-cols-3 gap-6">
             <Card
               className="border-none shadow-soft hover:shadow-medium transition-all cursor-pointer group"
-              onClick={() => setShowChat(true)}
+              onClick={() => navigate("/quotes")}
             >
-              <CardContent className="p-6 space-y-3">
-                <div className="w-12 h-12 bg-secondary/10 rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform">
-                  <MessageSquare className="w-6 h-6 text-secondary" />
-                </div>
-                <div>
-                  <h3 className="font-semibold">Chat with BoBo AI</h3>
-                  <p className="text-sm text-muted-foreground">
-                    Get instant recommendations
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="border-none shadow-soft hover:shadow-medium transition-all cursor-pointer group" onClick={() => navigate("/quotes")}>
               <CardContent className="p-6 space-y-3">
                 <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform">
                   <FileText className="w-6 h-6 text-primary" />
                 </div>
                 <div>
-                  <h3 className="font-semibold">View My Quotes</h3>
+                  <h3 className="font-semibold text-foreground">View My Quotes</h3>
                   <p className="text-sm text-muted-foreground">
                     {quoteCount} saved quote{quoteCount !== 1 ? "s" : ""}
                   </p>
@@ -110,11 +113,11 @@ const Dashboard = () => {
               onClick={() => navigate("/projects")}
             >
               <CardContent className="p-6 space-y-3">
-                <div className="w-12 h-12 bg-violet-500/10 rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform">
-                  <FolderKanban className="w-6 h-6 text-violet-600" />
+                <div className="w-12 h-12 bg-secondary/10 rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <FolderKanban className="w-6 h-6 text-secondary" />
                 </div>
                 <div>
-                  <h3 className="font-semibold">Projects</h3>
+                  <h3 className="font-semibold text-foreground">Projects</h3>
                   <p className="text-sm text-muted-foreground">
                     {projectCount} project{projectCount !== 1 ? "s" : ""}
                   </p>
@@ -127,56 +130,25 @@ const Dashboard = () => {
               onClick={() => navigate("/business-cases")}
             >
               <CardContent className="p-6 space-y-3">
-                <div className="w-12 h-12 bg-emerald-500/10 rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform">
-                  <Calculator className="w-6 h-6 text-emerald-600" />
+                <div className="w-12 h-12 bg-accent/10 rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <Calculator className="w-6 h-6 text-accent" />
                 </div>
                 <div>
-                  <h3 className="font-semibold">Business Cases</h3>
+                  <h3 className="font-semibold text-foreground">Business Cases</h3>
                   <p className="text-sm text-muted-foreground">
                     {businessCaseCount} saved case{businessCaseCount !== 1 ? "s" : ""}
                   </p>
                 </div>
               </CardContent>
             </Card>
-
-            <Card className="border-none shadow-soft hover:shadow-medium transition-all cursor-pointer group">
-              <CardContent className="p-6 space-y-3">
-                <div className="w-12 h-12 bg-nxt-cyan/10 rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform">
-                  <User className="w-6 h-6 text-nxt-cyan" />
-                </div>
-                <div>
-                  <h3 className="font-semibold">My Profile</h3>
-                  <p className="text-sm text-muted-foreground">
-                    {profile?.company_name || "Update settings"}
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
           </div>
 
-          {/* Activity Section */}
-          <Card className="border-none shadow-soft">
-            <CardContent className="p-6">
-              <h2 className="text-xl font-semibold mb-4">Recent Activity</h2>
-              <div className="text-center py-12 text-muted-foreground">
-                <p>No recent activity yet.</p>
-                <Button
-                  variant="outline"
-                  className="mt-4"
-                  onClick={() => setShowChat(true)}
-                >
-                  Start with BoBo AI
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Value Score Placeholder */}
+          {/* Value Score Section */}
           <Card className="border-none shadow-soft bg-gradient-card">
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <h2 className="text-xl font-semibold mb-2">
+                  <h2 className="text-xl font-semibold mb-2 text-foreground">
                     Your NXT Value Score™
                   </h2>
                   <p className="text-muted-foreground">
@@ -190,9 +162,12 @@ const Dashboard = () => {
         </div>
       </div>
 
-      {/* BoBo Chat Overlay */}
-      {showChat && (
-        <BoBoChat onClose={() => setShowChat(false)} />
+      {/* Full BoBo Chat Overlay - Opens when user sends a message */}
+      {showFullChat && (
+        <BoBoChat 
+          onClose={handleCloseChat} 
+          initialConversationId={initialConversationId}
+        />
       )}
     </div>
   );

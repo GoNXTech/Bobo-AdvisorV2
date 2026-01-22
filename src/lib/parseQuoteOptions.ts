@@ -1,8 +1,10 @@
 import { QuoteOption, QuoteSummary } from "@/components/QuoteOptionsView";
 
 /**
- * Parses AI response to extract quote options when recommendations are present.
- * Looks for pricing transparency format and extracts structured data.
+ * Enhanced quote parser that extracts ALL product recommendations including:
+ * - Multiple laptop/hardware options (Affordable, Standard, Premium tiers)
+ * - Endpoint protection recommendations
+ * - Each product becomes a separate quote
  */
 export function parseQuoteOptions(
   messages: { role: string; content: string }[]
@@ -17,6 +19,7 @@ export function parseQuoteOptions(
   const hasPricingInfo =
     lastMessage.content.includes("💰 PRICING TRANSPARENCY") ||
     lastMessage.content.includes("Our cost") ||
+    lastMessage.content.includes("Our Cost") ||
     (lastMessage.content.includes("Price") && lastMessage.content.includes("MSRP"));
 
   if (!hasPricingInfo) return null;
@@ -25,13 +28,13 @@ export function parseQuoteOptions(
   const userMessages = messages.filter((m) => m.role === "user");
   const userRequest = userMessages.length > 0 ? userMessages[userMessages.length - 1].content : "";
 
-  // Detect category from content
+  // Detect primary category from content
   const category = detectCategory(lastMessage.content);
 
-  // Parse the recommendations
-  const recommendations = extractRecommendations(lastMessage.content, category);
+  // Parse ALL recommendations (not limited to 3)
+  const recommendations = extractAllRecommendations(lastMessage.content, category);
 
-  if (recommendations.length < 2) return null;
+  if (recommendations.length < 1) return null;
 
   return {
     userRequest,
@@ -65,71 +68,95 @@ function detectCategory(content: string): string {
   return "Technology Products";
 }
 
-function extractRecommendations(content: string, category: string): QuoteOption[] {
+// Product patterns database
+const productPatterns = [
+  // Laptops
+  { regex: /dell\s+latitude\s+5440/i, name: "Dell Latitude 5440", cost: 1015, price: 1089, msrp: 1299, category: "Laptops", specs: { processor: "Intel Core i5-1345U", ram: "16GB DDR5", storage: "256GB SSD", display: "14\" FHD" } },
+  { regex: /hp\s+elitebook\s+840\s*g?10?/i, name: "HP EliteBook 840 G10", cost: 1165, price: 1249, msrp: 1399, category: "Laptops", specs: { processor: "Intel Core i7-1355U", ram: "16GB DDR5", storage: "512GB SSD", display: "14\" FHD" } },
+  { regex: /macbook\s+air\s+m3/i, name: "Apple MacBook Air M3", cost: 1315, price: 1399, msrp: 1499, category: "Laptops", specs: { processor: "Apple M3 Chip", ram: "16GB Unified", storage: "256GB SSD", display: "13.6\" Liquid Retina" } },
+  { regex: /thinkpad\s+t14|lenovo\s+thinkpad/i, name: "Lenovo ThinkPad T14", cost: 985, price: 1050, msrp: 1249, category: "Laptops", specs: { processor: "AMD Ryzen 5 PRO", ram: "16GB DDR5", storage: "256GB SSD", display: "14\" FHD" } },
+  
+  // Keyboards
+  { regex: /logitech\s+mx\s+keys/i, name: "Logitech MX Keys", cost: 89, price: 99, msrp: 119, category: "Keyboards", specs: { type: "Wireless", backlight: "Yes", connection: "Bluetooth/USB", compatibility: "Multi-OS" } },
+  { regex: /microsoft\s+ergonomic\s+keyboard/i, name: "Microsoft Ergonomic Keyboard", cost: 45, price: 52, msrp: 59, category: "Keyboards", specs: { type: "Wired", design: "Split Ergonomic", palm_rest: "Integrated", compatibility: "Windows" } },
+  { regex: /kinesis\s+advantage\s*360/i, name: "Kinesis Advantage360", cost: 399, price: 449, msrp: 499, category: "Keyboards", specs: { type: "Wireless", design: "Split Contoured", programmable: "Yes", switches: "Mechanical" } },
+  { regex: /dell\s+kb500/i, name: "Dell KB500 Wireless", cost: 28, price: 35, msrp: 44, category: "Keyboards", specs: { type: "Wireless", battery_life: "36 months", connection: "2.4GHz RF", layout: "Full-size" } },
+  { regex: /logitech\s+k860/i, name: "Logitech K860 Ergo", cost: 115, price: 129, msrp: 149, category: "Keyboards", specs: { type: "Wireless", design: "Curved Ergonomic", palm_rest: "Included", connection: "Bluetooth/USB" } },
+  
+  // Mice
+  { regex: /mx\s+master\s+3s/i, name: "Logitech MX Master 3S", cost: 85, price: 95, msrp: 109, category: "Mice", specs: { type: "Wireless", dpi: "8000 DPI", buttons: "7 Buttons", multi_device: "3 Devices" } },
+  { regex: /surface\s+precision/i, name: "Microsoft Surface Precision", cost: 79, price: 89, msrp: 99, category: "Mice", specs: { type: "Wireless/Wired", buttons: "6 Buttons", connectivity: "Bluetooth/USB", ergonomic: "Right-handed" } },
+  { regex: /m720\s+triathlon/i, name: "Logitech M720 Triathlon", cost: 42, price: 49, msrp: 59, category: "Mice", specs: { type: "Wireless", multi_device: "3 Devices", battery: "24 months", connectivity: "Bluetooth/USB" } },
+  { regex: /logitech\s+lift/i, name: "Logitech Lift Vertical", cost: 59, price: 69, msrp: 79, category: "Mice", specs: { type: "Wireless", design: "Vertical Ergonomic", angle: "57° Angle", size: "Compact" } },
+  { regex: /dell\s+ms5120w/i, name: "Dell MS5120W", cost: 35, price: 42, msrp: 49, category: "Mice", specs: { type: "Wireless", buttons: "7 Buttons", connectivity: "Bluetooth/RF", battery: "36 months" } },
+  
+  // Endpoint Protection
+  { regex: /crowdstrike\s+falcon/i, name: "CrowdStrike Falcon Pro", cost: 8, price: 9.5, msrp: 12, category: "Endpoint Protection", specs: { type: "EDR/XDR", deployment: "Cloud-native", ai_powered: "Yes", response: "Real-time" }, isMonthly: true },
+  { regex: /microsoft\s+defender\s+(for\s+business)?/i, name: "Microsoft Defender for Business", cost: 2.5, price: 3, msrp: 3.5, category: "Endpoint Protection", specs: { type: "Endpoint Protection", integration: "M365 Native", deployment: "Easy", management: "Cloud" }, isMonthly: true },
+  { regex: /sentinelone/i, name: "SentinelOne Singularity Core", cost: 6, price: 7, msrp: 9, category: "Endpoint Protection", specs: { type: "Autonomous EDR", response: "AI-Automated", rollback: "Yes", deployment: "Hybrid" }, isMonthly: true },
+  { regex: /bitdefender\s+gravityzone/i, name: "Bitdefender GravityZone", cost: 3.5, price: 4.25, msrp: 5, category: "Endpoint Protection", specs: { type: "Endpoint Security", management: "Central Console", protection: "Multi-layer", deployment: "Cloud/On-prem" }, isMonthly: true },
+  { regex: /sophos\s+intercept/i, name: "Sophos Intercept X", cost: 5, price: 6, msrp: 7.5, category: "Endpoint Protection", specs: { type: "Next-Gen Endpoint", ransomware: "CryptoGuard", management: "Central", deployment: "Cloud" }, isMonthly: true },
+];
+
+function extractAllRecommendations(content: string, primaryCategory: string): QuoteOption[] {
   const recommendations: QuoteOption[] = [];
+  const foundProducts = new Set<string>(); // Track by name to avoid duplicates
 
-  // Common product patterns with price extraction
-  const productPatterns = [
-    // Laptops
-    { regex: /dell\s+latitude\s+5440/i, name: "Dell Latitude 5440", cost: 1015, price: 1089, msrp: 1299, specs: { processor: "Intel Core i5-1345U", ram: "16GB DDR5", storage: "256GB SSD", display: "14\" FHD" } },
-    { regex: /hp\s+elitebook\s+840\s+g10/i, name: "HP EliteBook 840 G10", cost: 1165, price: 1249, msrp: 1399, specs: { processor: "Intel Core i7-1355U", ram: "16GB DDR5", storage: "512GB SSD", display: "14\" FHD" } },
-    { regex: /macbook\s+air\s+m3/i, name: "Apple MacBook Air M3", cost: 1315, price: 1399, msrp: 1499, specs: { processor: "Apple M3 Chip", ram: "16GB Unified", storage: "256GB SSD", display: "13.6\" Liquid Retina" } },
-    { regex: /thinkpad\s+t14/i, name: "Lenovo ThinkPad T14", cost: 985, price: 1050, msrp: 1249, specs: { processor: "AMD Ryzen 5 PRO", ram: "16GB DDR5", storage: "256GB SSD", display: "14\" FHD" } },
-    
-    // Keyboards
-    { regex: /logitech\s+mx\s+keys/i, name: "Logitech MX Keys", cost: 89, price: 99, msrp: 119, specs: { type: "Wireless", backlight: "Yes", connection: "Bluetooth/USB", compatibility: "Multi-OS" } },
-    { regex: /microsoft\s+ergonomic\s+keyboard/i, name: "Microsoft Ergonomic Keyboard", cost: 45, price: 52, msrp: 59, specs: { type: "Wired", design: "Split Ergonomic", palm_rest: "Integrated", compatibility: "Windows" } },
-    { regex: /kinesis\s+advantage\s*360/i, name: "Kinesis Advantage360", cost: 399, price: 449, msrp: 499, specs: { type: "Wireless", design: "Split Contoured", programmable: "Yes", switches: "Mechanical" } },
-    { regex: /dell\s+kb500/i, name: "Dell KB500 Wireless", cost: 28, price: 35, msrp: 44, specs: { type: "Wireless", battery_life: "36 months", connection: "2.4GHz RF", layout: "Full-size" } },
-    { regex: /logitech\s+k860/i, name: "Logitech K860 Ergo", cost: 115, price: 129, msrp: 149, specs: { type: "Wireless", design: "Curved Ergonomic", palm_rest: "Included", connection: "Bluetooth/USB" } },
-    
-    // Mice
-    { regex: /mx\s+master\s+3s/i, name: "Logitech MX Master 3S", cost: 85, price: 95, msrp: 109, specs: { type: "Wireless", dpi: "8000 DPI", buttons: "7 Buttons", multi_device: "3 Devices" } },
-    { regex: /surface\s+precision/i, name: "Microsoft Surface Precision", cost: 79, price: 89, msrp: 99, specs: { type: "Wireless/Wired", buttons: "6 Buttons", connectivity: "Bluetooth/USB", ergonomic: "Right-handed" } },
-    { regex: /m720\s+triathlon/i, name: "Logitech M720 Triathlon", cost: 42, price: 49, msrp: 59, specs: { type: "Wireless", multi_device: "3 Devices", battery: "24 months", connectivity: "Bluetooth/USB" } },
-    { regex: /logitech\s+lift/i, name: "Logitech Lift Vertical", cost: 59, price: 69, msrp: 79, specs: { type: "Wireless", design: "Vertical Ergonomic", angle: "57° Angle", size: "Compact" } },
-    { regex: /dell\s+ms5120w/i, name: "Dell MS5120W", cost: 35, price: 42, msrp: 49, specs: { type: "Wireless", buttons: "7 Buttons", connectivity: "Bluetooth/RF", battery: "36 months" } },
-    
-    // Endpoint Protection
-    { regex: /crowdstrike\s+falcon/i, name: "CrowdStrike Falcon Pro", cost: 8, price: 9.5, msrp: 12, specs: { type: "EDR/XDR", deployment: "Cloud-native", ai_powered: "Yes", response: "Real-time" }, isMonthly: true },
-    { regex: /microsoft\s+defender\s+for\s+business/i, name: "Microsoft Defender for Business", cost: 2.5, price: 3, msrp: 3.5, specs: { type: "Endpoint Protection", integration: "M365 Native", deployment: "Easy", management: "Cloud" }, isMonthly: true },
-    { regex: /sentinelone/i, name: "SentinelOne Singularity Core", cost: 6, price: 7, msrp: 9, specs: { type: "Autonomous EDR", response: "AI-Automated", rollback: "Yes", deployment: "Hybrid" }, isMonthly: true },
-    { regex: /bitdefender\s+gravityzone/i, name: "Bitdefender GravityZone", cost: 3.5, price: 4.25, msrp: 5, specs: { type: "Endpoint Security", management: "Central Console", protection: "Multi-layer", deployment: "Cloud/On-prem" }, isMonthly: true },
-    { regex: /sophos\s+intercept/i, name: "Sophos Intercept X", cost: 5, price: 6, msrp: 7.5, specs: { type: "Next-Gen Endpoint", ransomware: "CryptoGuard", management: "Central", deployment: "Cloud" }, isMonthly: true },
-  ];
-
-  // Find matching products in content
+  // Find all matching products in content
   const matchedProducts: Array<{ pattern: typeof productPatterns[0]; index: number }> = [];
   
   productPatterns.forEach((pattern) => {
     const match = content.match(pattern.regex);
-    if (match) {
+    if (match && !foundProducts.has(pattern.name)) {
+      foundProducts.add(pattern.name);
       matchedProducts.push({ pattern, index: match.index || 0 });
     }
   });
 
-  // Sort by order of appearance
+  // Sort by order of appearance in the message
   matchedProducts.sort((a, b) => a.index - b.index);
 
-  // Take up to 3 products and assign tiers
+  // Separate hardware and endpoint protection products
+  const hardwareProducts = matchedProducts.filter(m => m.pattern.category !== "Endpoint Protection");
+  const epProducts = matchedProducts.filter(m => m.pattern.category === "Endpoint Protection");
+
+  // Assign tiers to hardware products based on price (sorted)
+  const sortedHardware = [...hardwareProducts].sort((a, b) => a.pattern.price - b.pattern.price);
   const tiers: Array<"affordable" | "standard" | "premium"> = ["affordable", "standard", "premium"];
   
-  // Sort by price to assign correct tiers
-  const sortedByPrice = [...matchedProducts].sort((a, b) => a.pattern.price - b.pattern.price);
-  
-  sortedByPrice.slice(0, 3).forEach((match, index) => {
+  sortedHardware.forEach((match, index) => {
     const pattern = match.pattern;
-    const isMonthly = 'isMonthly' in pattern && pattern.isMonthly;
+    const tier = tiers[index] || "premium";
     
     recommendations.push({
-      id: `quote-${index}-${Date.now()}`,
-      tier: tiers[index] || "standard",
+      id: `quote-hardware-${index}-${Date.now()}`,
+      tier: tier,
       productName: pattern.name,
-      description: getProductDescription(pattern.name, category),
+      description: getProductDescription(pattern.name, pattern.category),
       price: pattern.price,
       ourCost: pattern.cost,
       msrp: pattern.msrp,
       specifications: pattern.specs,
+    });
+  });
+
+  // Add endpoint protection products with "security" tier marker
+  epProducts.forEach((match, index) => {
+    const pattern = match.pattern;
+    
+    recommendations.push({
+      id: `quote-ep-${index}-${Date.now()}`,
+      tier: "affordable", // EP uses affordable tier visually but we'll mark it differently
+      productName: pattern.name,
+      description: getProductDescription(pattern.name, pattern.category),
+      price: pattern.price,
+      ourCost: pattern.cost,
+      msrp: pattern.msrp,
+      specifications: {
+        ...pattern.specs,
+        isMonthly: "true",
+        category: "Endpoint Protection"
+      },
     });
   });
 
@@ -170,9 +197,49 @@ function getProductDescription(productName: string, category: string): string {
 }
 
 /**
+ * Get detection info about product recommendations
+ */
+export interface ProductDetectionResult {
+  hasProducts: boolean;
+  optionCount: number;
+  hasEndpointProtection: boolean;
+  totalQuotes: number;
+  hardwareCount: number;
+  epCount: number;
+}
+
+export function detectProductRecommendationsAdvanced(content: string): ProductDetectionResult {
+  const foundProducts = new Set<string>();
+  let epCount = 0;
+  let hardwareCount = 0;
+
+  productPatterns.forEach((pattern) => {
+    if (pattern.regex.test(content) && !foundProducts.has(pattern.name)) {
+      foundProducts.add(pattern.name);
+      if (pattern.category === "Endpoint Protection") {
+        epCount++;
+      } else {
+        hardwareCount++;
+      }
+    }
+  });
+
+  const totalQuotes = hardwareCount + epCount;
+
+  return {
+    hasProducts: totalQuotes > 0,
+    optionCount: hardwareCount,
+    hasEndpointProtection: epCount > 0,
+    totalQuotes,
+    hardwareCount,
+    epCount
+  };
+}
+
+/**
  * Check if the conversation has reached a point where quote options should be shown
  */
 export function shouldShowQuoteOptions(messages: { role: string; content: string }[]): boolean {
   const summary = parseQuoteOptions(messages);
-  return summary !== null && summary.recommendations.length >= 2;
+  return summary !== null && summary.recommendations.length >= 1;
 }

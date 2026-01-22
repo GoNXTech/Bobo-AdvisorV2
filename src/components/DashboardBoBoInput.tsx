@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { Send, Sparkles, Loader2, User, FolderOpen, FileText, TrendingUp, CheckCircle2, ExternalLink, Scale } from "lucide-react";
+import { Send, Sparkles, Loader2, User, FolderOpen, FileText, TrendingUp, CheckCircle2, ExternalLink, Scale, LayoutGrid } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
@@ -7,9 +7,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
 import { useNavigate } from "react-router-dom";
-import { parseQuoteOptions, shouldShowQuoteOptions } from "@/lib/parseQuoteOptions";
+import { parseQuoteOptions, detectProductRecommendationsAdvanced, ProductDetectionResult } from "@/lib/parseQuoteOptions";
 import { QuoteOption } from "@/components/QuoteOptionsView";
 import { QuoteComparisonModal } from "@/components/QuoteComparisonModal";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Card, CardContent } from "@/components/ui/card";
 
 interface Message {
   id: string;
@@ -17,7 +19,9 @@ interface Message {
   content: string;
   created_at: string;
   hasProducts?: boolean;
+  productDetection?: ProductDetectionResult;
   quoteId?: string;
+  quoteIds?: string[];
   businessCaseId?: string;
 }
 
@@ -60,21 +64,6 @@ function generateProjectName(message: string): string {
   return cleaned.length > 0 ? cleaned : "New Technology Project";
 }
 
-// Detect if message contains product recommendations
-function detectProductRecommendations(content: string): boolean {
-  const productKeywords = [
-    "recommend", "suggest", "option", "dell", "hp", "lenovo", "macbook",
-    "laptop", "server", "price", "cost", "$", "msrp", "logitech",
-    "crowdstrike", "microsoft defender", "sentinelone"
-  ];
-  
-  const lowerContent = content.toLowerCase();
-  const matchCount = productKeywords.filter(keyword => lowerContent.includes(keyword)).length;
-  
-  // Need at least 2 keyword matches to suggest it has product recommendations
-  return matchCount >= 2;
-}
-
 export const DashboardBoBoInput = () => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputMessage, setInputMessage] = useState("");
@@ -86,6 +75,8 @@ export const DashboardBoBoInput = () => {
   const [showComparisonModal, setShowComparisonModal] = useState(false);
   const [generatingQuote, setGeneratingQuote] = useState(false);
   const [generatingBusinessCase, setGeneratingBusinessCase] = useState(false);
+  const [showQuoteCardsModal, setShowQuoteCardsModal] = useState(false);
+  const [generatedQuoteIds, setGeneratedQuoteIds] = useState<string[]>([]);
   
   const inputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -240,13 +231,17 @@ export const DashboardBoBoInput = () => {
         throw new Error(data.error);
       }
 
+      // Detect products with advanced detection
+      const productDetection = detectProductRecommendationsAdvanced(data.response);
+
       // Add assistant response
       const assistantMessage: Message = {
         id: `assistant-${Date.now()}`,
         role: "assistant",
         content: data.response,
         created_at: new Date().toISOString(),
-        hasProducts: detectProductRecommendations(data.response),
+        hasProducts: productDetection.hasProducts,
+        productDetection: productDetection,
       };
 
       const finalMessages = [...updatedMessages, assistantMessage];
@@ -278,75 +273,95 @@ export const DashboardBoBoInput = () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("Not authenticated");
 
-      // Parse products from the conversation
+      // Parse ALL products from the conversation
       const allMessages = messages.map(m => ({ role: m.role, content: m.content }));
       const quoteSummary = parseQuoteOptions(allMessages);
       
       if (!quoteSummary || quoteSummary.recommendations.length === 0) {
-        // Fallback: create a simple quote from the message
         toast({
-          title: "Generating Quote",
-          description: "Creating quote from conversation context...",
+          title: "No products found",
+          description: "Could not detect product recommendations in the conversation.",
+          variant: "destructive",
         });
+        setGeneratingQuote(false);
+        return;
       }
 
-      const products = quoteSummary?.recommendations.map((r: QuoteOption) => ({
-        name: r.productName,
-        price: r.price,
-        msrp: r.msrp,
-        tier: r.tier,
-        specifications: r.specifications
-      })) || [{
-        name: currentProjectName,
-        price: 0,
-        msrp: 0,
-        tier: "standard",
-        specifications: {}
-      }];
+      // Create SEPARATE quotes for each product
+      const createdQuotes: string[] = [];
+      const quoteNumbers: string[] = [];
 
-      const totalAmount = products.reduce((sum: number, p: any) => sum + p.price, 0);
-      const quoteNumber = `NXT-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+      for (const recommendation of quoteSummary.recommendations) {
+        const isEndpointProtection = recommendation.specifications?.category === "Endpoint Protection";
+        const tier = isEndpointProtection ? "Security" : 
+                    recommendation.tier === "affordable" ? "Affordable" :
+                    recommendation.tier === "standard" ? "Standard" : "Premium";
 
-      const { data: quote, error: quoteError } = await supabase
-        .from("quotes")
-        .insert({
-          user_id: user.id,
-          project_id: currentProjectId,
-          quote_number: quoteNumber,
-          products: products,
-          total_amount: totalAmount,
-          stage: "received",
-          status: "active",
-          expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-          stage_history: [{
+        const quoteNumber = `NXT-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+        
+        const product = {
+          name: recommendation.productName,
+          price: recommendation.price,
+          msrp: recommendation.msrp,
+          tier: tier,
+          specifications: recommendation.specifications
+        };
+
+        const { data: quote, error: quoteError } = await supabase
+          .from("quotes")
+          .insert({
+            user_id: user.id,
+            project_id: currentProjectId,
+            quote_number: quoteNumber,
+            products: [product],
+            total_amount: recommendation.price,
             stage: "received",
-            changed_at: new Date().toISOString(),
-            note: "Quote generated from BoBo AI conversation"
-          }],
-          conversation_id: conversationId
-        })
-        .select()
-        .single();
+            status: "draft",
+            expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+            stage_history: [{
+              stage: "received",
+              changed_at: new Date().toISOString(),
+              note: `${tier} tier - ${recommendation.productName}`
+            }],
+            notes: `${tier} tier option - ${recommendation.description}`,
+            conversation_id: conversationId
+          })
+          .select()
+          .single();
 
-      if (quoteError) throw quoteError;
+        if (quoteError) {
+          console.error("Error creating quote:", quoteError);
+          continue;
+        }
 
-      // Add system message
+        createdQuotes.push(quote.id);
+        quoteNumbers.push(quoteNumber);
+      }
+
+      if (createdQuotes.length === 0) {
+        throw new Error("Failed to create any quotes");
+      }
+
+      // Store for View Quote Cards button
+      setGeneratedQuoteIds(createdQuotes);
+
+      // Add system message with View Quote Cards button
       const systemMsg: Message = {
         id: `system-${Date.now()}`,
         role: "system",
-        content: `✅ Quote ${quoteNumber} has been generated and saved to your project.`,
-        quoteId: quote.id,
+        content: `✅ Created ${createdQuotes.length} quote${createdQuotes.length > 1 ? 's' : ''}: ${quoteNumbers.join(", ")}`,
+        quoteIds: createdQuotes,
         created_at: new Date().toISOString()
       };
 
       setMessages(prev => [...prev, systemMsg]);
       
       // Reload project quotes
-      loadProjectQuotes(currentProjectId);
+      await loadProjectQuotes(currentProjectId);
 
       toast({
-        title: "Quote Generated",
-        description: `Quote ${quoteNumber} created successfully`,
+        title: "Quotes Generated",
+        description: `Successfully created ${createdQuotes.length} separate quote${createdQuotes.length > 1 ? 's' : ''}`,
       });
 
     } catch (error: any) {
@@ -488,6 +503,12 @@ export const DashboardBoBoInput = () => {
                   key={msg.id} 
                   message={msg} 
                   onViewQuote={() => msg.quoteId && navigate(`/quotes`)}
+                  onViewQuoteCards={() => {
+                    if (msg.quoteIds && msg.quoteIds.length > 0) {
+                      setGeneratedQuoteIds(msg.quoteIds);
+                      setShowQuoteCardsModal(true);
+                    }
+                  }}
                   onViewBusinessCase={() => msg.businessCaseId && navigate(`/business-cases`)}
                   onViewProject={() => currentProjectId && navigate(`/projects`)}
                 />
@@ -590,6 +611,17 @@ export const DashboardBoBoInput = () => {
           onClose={() => setShowComparisonModal(false)}
         />
       )}
+
+      {/* Quote Cards Modal */}
+      <QuoteCardsModal 
+        open={showQuoteCardsModal}
+        onClose={() => setShowQuoteCardsModal(false)}
+        quotes={projectQuotes.filter(q => generatedQuoteIds.includes(q.id))}
+        onNavigateToQuotes={() => {
+          setShowQuoteCardsModal(false);
+          navigate('/quotes');
+        }}
+      />
     </div>
   );
 };
@@ -610,6 +642,7 @@ function MessageBubble({
 }) {
   const isUser = message.role === "user";
   const showActions = !isUser && message.hasProducts;
+  const detection = message.productDetection;
 
   return (
     <div className={`flex gap-3 ${isUser ? "flex-row-reverse" : ""}`}>
@@ -638,35 +671,51 @@ function MessageBubble({
 
         {/* Action Buttons for product recommendations */}
         {showActions && (
-          <div className="flex gap-2 mt-2 ml-1">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={onGenerateQuote}
-              disabled={generatingQuote}
-              className="h-7 text-xs gap-1"
-            >
-              {generatingQuote ? (
-                <Loader2 className="w-3 h-3 animate-spin" />
-              ) : (
-                <FileText className="w-3 h-3" />
-              )}
-              Generate Quote
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={onGenerateBusinessCase}
-              disabled={generatingBusinessCase}
-              className="h-7 text-xs gap-1"
-            >
-              {generatingBusinessCase ? (
-                <Loader2 className="w-3 h-3 animate-spin" />
-              ) : (
-                <TrendingUp className="w-3 h-3" />
-              )}
-              Business Case
-            </Button>
+          <div className="mt-2 ml-1 space-y-2">
+            {/* Quote count breakdown */}
+            {detection && detection.totalQuotes > 0 && (
+              <div className="text-xs text-muted-foreground bg-muted/50 rounded px-2 py-1">
+                {detection.hardwareCount > 0 && (
+                  <span>{detection.hardwareCount} hardware option{detection.hardwareCount > 1 ? 's' : ''}</span>
+                )}
+                {detection.hardwareCount > 0 && detection.epCount > 0 && <span> + </span>}
+                {detection.epCount > 0 && (
+                  <span>{detection.epCount} endpoint protection</span>
+                )}
+                <span className="text-primary font-medium"> = {detection.totalQuotes} quote{detection.totalQuotes > 1 ? 's' : ''}</span>
+              </div>
+            )}
+            
+            <div className="flex gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={onGenerateQuote}
+                disabled={generatingQuote}
+                className="h-7 text-xs gap-1"
+              >
+                {generatingQuote ? (
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                ) : (
+                  <FileText className="w-3 h-3" />
+                )}
+                Generate {detection?.totalQuotes || ''} Quote{(detection?.totalQuotes || 0) > 1 ? 's' : ''}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={onGenerateBusinessCase}
+                disabled={generatingBusinessCase}
+                className="h-7 text-xs gap-1"
+              >
+                {generatingBusinessCase ? (
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                ) : (
+                  <TrendingUp className="w-3 h-3" />
+                )}
+                Business Case
+              </Button>
+            </div>
           </div>
         )}
       </div>
@@ -678,14 +727,19 @@ function MessageBubble({
 function SystemMessage({ 
   message,
   onViewQuote,
+  onViewQuoteCards,
   onViewBusinessCase,
   onViewProject
 }: { 
   message: Message;
   onViewQuote?: () => void;
+  onViewQuoteCards?: () => void;
   onViewBusinessCase?: () => void;
   onViewProject?: () => void;
 }) {
+  const hasMultipleQuotes = message.quoteIds && message.quoteIds.length > 0;
+  const quoteCount = message.quoteIds?.length || 0;
+
   return (
     <div className="flex gap-3">
       <div className="w-8 h-8 rounded-full bg-accent text-accent-foreground flex items-center justify-center flex-shrink-0">
@@ -693,8 +747,19 @@ function SystemMessage({
       </div>
       <div className="flex-1 bg-accent/10 border border-accent/20 rounded-lg px-4 py-3">
         <p className="text-sm text-foreground">{message.content}</p>
-        <div className="flex gap-2 mt-2">
-          {message.quoteId && (
+        <div className="flex flex-wrap gap-2 mt-2">
+          {hasMultipleQuotes && (
+            <Button 
+              size="sm" 
+              variant="default" 
+              onClick={onViewQuoteCards} 
+              className="h-7 text-xs gap-1 bg-accent hover:bg-accent/90"
+            >
+              <LayoutGrid className="w-3 h-3" />
+              View Quote Cards ({quoteCount})
+            </Button>
+          )}
+          {message.quoteId && !hasMultipleQuotes && (
             <Button size="sm" variant="ghost" onClick={onViewQuote} className="h-6 text-xs">
               View Quote
             </Button>
@@ -710,6 +775,118 @@ function SystemMessage({
         </div>
       </div>
     </div>
+  );
+}
+
+// Quote Cards Modal component
+function QuoteCardsModal({
+  open,
+  onClose,
+  quotes,
+  onNavigateToQuotes
+}: {
+  open: boolean;
+  onClose: () => void;
+  quotes: ProjectQuote[];
+  onNavigateToQuotes: () => void;
+}) {
+  const getTierInfo = (quote: ProjectQuote) => {
+    const notes = quote.notes || '';
+    const product = quote.products?.[0];
+    
+    if (notes.includes('Security') || product?.specifications?.category === 'Endpoint Protection') {
+      return { label: 'Security', className: 'bg-emerald-500 text-white' };
+    }
+    if (notes.includes('Affordable') || product?.tier === 'Affordable') {
+      return { label: 'Affordable', className: 'bg-blue-500 text-white' };
+    }
+    if (notes.includes('Standard') || product?.tier === 'Standard') {
+      return { label: 'Standard', className: 'bg-primary text-primary-foreground' };
+    }
+    if (notes.includes('Premium') || product?.tier === 'Premium') {
+      return { label: 'Premium', className: 'bg-purple-500 text-white' };
+    }
+    return { label: 'Quote', className: 'bg-muted text-muted-foreground' };
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onClose}>
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <LayoutGrid className="w-5 h-5 text-primary" />
+            BoBo's Recommendations ({quotes.length} Quotes)
+          </DialogTitle>
+        </DialogHeader>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+          {quotes.map((quote) => {
+            const tierInfo = getTierInfo(quote);
+            const product = quote.products?.[0];
+            
+            return (
+              <Card key={quote.id} className="hover:shadow-lg transition-shadow border-2 hover:border-primary/50">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between mb-3">
+                    <Badge className={tierInfo.className}>
+                      {tierInfo.label}
+                    </Badge>
+                    <span className="text-xs text-muted-foreground font-mono">
+                      {quote.quote_number}
+                    </span>
+                  </div>
+                  
+                  <h3 className="font-semibold text-foreground mb-2 line-clamp-2">
+                    {product?.name || 'Quote'}
+                  </h3>
+                  
+                  <div className="flex items-baseline justify-between mb-3">
+                    <span className="text-2xl font-bold text-foreground">
+                      ${quote.total_amount.toLocaleString()}
+                    </span>
+                    {product?.msrp && product.msrp > quote.total_amount && (
+                      <span className="text-sm text-muted-foreground line-through">
+                        ${product.msrp.toLocaleString()}
+                      </span>
+                    )}
+                  </div>
+                  
+                  {product?.specifications && (
+                    <div className="text-xs text-muted-foreground space-y-1 mb-3">
+                      {Object.entries(product.specifications)
+                        .filter(([key]) => !['isMonthly', 'category'].includes(key))
+                        .slice(0, 3)
+                        .map(([key, value]) => (
+                          <div key={key} className="flex justify-between">
+                            <span className="capitalize">{key.replace(/_/g, ' ')}:</span>
+                            <span className="font-medium">{String(value)}</span>
+                          </div>
+                        ))}
+                    </div>
+                  )}
+                  
+                  <div className="flex gap-2">
+                    <Button 
+                      size="sm" 
+                      className="flex-1 h-8 text-xs"
+                      onClick={onNavigateToQuotes}
+                    >
+                      View Details
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+        
+        <div className="flex justify-center mt-4 pt-4 border-t">
+          <Button variant="outline" onClick={onClose}>
+            Continue Conversation
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

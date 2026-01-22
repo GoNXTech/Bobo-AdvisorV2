@@ -1,8 +1,7 @@
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { Header } from "@/components/Header";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -15,13 +14,13 @@ import {
 import { ProjectCard, Project } from "@/components/ProjectCard";
 import { CreateProjectModal } from "@/components/CreateProjectModal";
 import { ProjectDetailModal } from "@/components/ProjectDetailModal";
-import { ProjectStatus, projectStatusConfig } from "@/components/ProjectStatusBadge";
+import { ProjectStatus } from "@/components/ProjectStatusBadge";
 import { BoBoChat } from "@/components/BoBoChat";
+import { BoBoSearchBar } from "@/components/BoBoSearchBar";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import {
   Plus,
-  Search,
   FolderKanban,
   Loader2,
 } from "lucide-react";
@@ -288,21 +287,16 @@ const Projects = () => {
             </Button>
           </div>
 
+          {/* BoBo Search Bar */}
+          <BoBoSearchBar
+            placeholder="Ask BoBo to find projects... (e.g., 'show active projects', 'find IT projects')"
+            onSearch={setSearchQuery}
+          />
+
           {/* Filters */}
           <div className="flex flex-col md:flex-row gap-4">
-            {/* Search */}
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Search projects..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10"
-              />
-            </div>
-
             {/* Status Filter */}
-            <div className="flex gap-2 overflow-x-auto pb-2 md:pb-0">
+            <div className="flex gap-2 overflow-x-auto pb-2 md:pb-0 flex-1">
               {[
                 { value: "all", label: "All", count: statusCounts.all },
                 { value: "active", label: "Active", count: statusCounts.active },

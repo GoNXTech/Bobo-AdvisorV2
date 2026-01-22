@@ -3,6 +3,8 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BoBoProvider } from "@/contexts/BoBoContext";
+import { AppLayout } from "@/components/AppLayout";
 import Landing from "./pages/Landing";
 import Auth from "./pages/Auth";
 import Dashboard from "./pages/Dashboard";
@@ -21,17 +23,21 @@ const App = () => (
       <Toaster />
       <Sonner />
       <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Landing />} />
-          <Route path="/auth" element={<Auth />} />
-          <Route path="/dashboard" element={<Dashboard />} />
-          <Route path="/marketplace" element={<Marketplace />} />
-          <Route path="/quotes" element={<Quotes />} />
-          <Route path="/business-cases" element={<BusinessCases />} />
-          <Route path="/projects" element={<Projects />} />
-          <Route path="/chat-history" element={<ChatHistory />} />
-          <Route path="*" element={<NotFound />} />
-        </Routes>
+        <BoBoProvider>
+          <AppLayout>
+            <Routes>
+              <Route path="/" element={<Landing />} />
+              <Route path="/auth" element={<Auth />} />
+              <Route path="/dashboard" element={<Dashboard />} />
+              <Route path="/marketplace" element={<Marketplace />} />
+              <Route path="/quotes" element={<Quotes />} />
+              <Route path="/business-cases" element={<BusinessCases />} />
+              <Route path="/projects" element={<Projects />} />
+              <Route path="/chat-history" element={<ChatHistory />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </AppLayout>
+        </BoBoProvider>
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>

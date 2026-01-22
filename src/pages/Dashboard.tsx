@@ -81,7 +81,7 @@ const Dashboard = () => {
             {/* Row 1 */}
             <Card
               className="border-none shadow-soft hover:shadow-medium transition-all cursor-pointer group"
-              onClick={() => navigate("/dashboard")}
+              onClick={() => navigate("/chat-history")}
             >
               <CardContent className="p-6 flex items-center gap-4">
                 <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform flex-shrink-0">

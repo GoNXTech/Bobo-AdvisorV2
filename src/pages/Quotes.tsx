@@ -253,22 +253,117 @@ const Quotes = () => {
     setShowChat(true);
   };
 
-  // Filter and sort quotes
+  // Filter and sort quotes with enhanced search
   const filteredAndSortedQuotes = useMemo(() => {
     let result = quotes;
 
-    // Search filter
+    // Enhanced search filter
     if (searchQuery.trim()) {
       const query = searchQuery.toLowerCase();
-      result = result.filter(
-        (q) =>
-          q.quote_number.toLowerCase().includes(query) ||
-          q.products.some((p) => p.name.toLowerCase().includes(query))
-      );
+      
+      // Check for status-based searches
+      const statusMappings: Record<string, QuoteStage[]> = {
+        'active': ['received', 'evaluating', 'validated'],
+        'draft': ['received'],
+        'approval': ['approval'],
+        'awaiting': ['approval'],
+        'pending': ['approval'],
+        'procure': ['procure'],
+        'ready': ['procure'],
+        'purchase': ['procure'],
+        'expired': ['expired'],
+        'expiring': ['received', 'evaluating', 'validated', 'approval'], // will check date too
+      };
+
+      // Check for tier/category
+      const tierMappings: Record<string, string> = {
+        'affordable': 'Affordable',
+        'budget': 'Affordable',
+        'cheap': 'Affordable',
+        'standard': 'Standard',
+        'mid': 'Standard',
+        'premium': 'Premium',
+        'high-end': 'Premium',
+        'expensive': 'Premium',
+      };
+
+      // Check for price filter
+      const underPriceMatch = query.match(/under\s*([\d,]+)/);
+      const overPriceMatch = query.match(/over\s*([\d,]+)/);
+
+      let isStatusSearch = false;
+      let isTierSearch = false;
+      let isPriceSearch = false;
+
+      // Status filter
+      for (const [keyword, stages] of Object.entries(statusMappings)) {
+        if (query.includes(keyword)) {
+          if (keyword === 'expiring') {
+            // Filter quotes expiring within 7 days
+            const sevenDaysFromNow = new Date();
+            sevenDaysFromNow.setDate(sevenDaysFromNow.getDate() + 7);
+            result = result.filter(q => 
+              stages.includes(q.stage) && 
+              new Date(q.expires_at) <= sevenDaysFromNow &&
+              new Date(q.expires_at) > new Date()
+            );
+          } else {
+            result = result.filter(q => stages.includes(q.stage));
+          }
+          isStatusSearch = true;
+          break;
+        }
+      }
+
+      // Tier filter
+      if (!isStatusSearch) {
+        for (const [keyword, tier] of Object.entries(tierMappings)) {
+          if (query.includes(keyword)) {
+            result = result.filter(q => 
+              q.notes?.includes(tier) || 
+              q.products.some(p => p.tier === tier)
+            );
+            isTierSearch = true;
+            break;
+          }
+        }
+      }
+
+      // Price filter
+      if (underPriceMatch) {
+        const maxPrice = parseInt(underPriceMatch[1].replace(/,/g, ''));
+        result = result.filter(q => q.total_amount <= maxPrice);
+        isPriceSearch = true;
+      } else if (overPriceMatch) {
+        const minPrice = parseInt(overPriceMatch[1].replace(/,/g, ''));
+        result = result.filter(q => q.total_amount >= minPrice);
+        isPriceSearch = true;
+      }
+
+      // If not a special search, do text search
+      if (!isStatusSearch && !isTierSearch && !isPriceSearch) {
+        result = result.filter((q) => {
+          // Search in quote number
+          if (q.quote_number.toLowerCase().includes(query)) return true;
+          
+          // Search in product names (includes vendor names like Dell, Lenovo, etc.)
+          if (q.products.some((p) => p.name.toLowerCase().includes(query))) return true;
+          
+          // Search in notes
+          if (q.notes?.toLowerCase().includes(query)) return true;
+          
+          // Search in project name
+          if (q.project_name?.toLowerCase().includes(query)) return true;
+          
+          return false;
+        });
+      }
     }
 
-    // Stage filter
-    result = getFilteredQuotes(result, activeFilter);
+    // Stage filter from buttons (only apply if not overridden by search)
+    if (activeFilter !== 'all' && !searchQuery.trim()) {
+      result = getFilteredQuotes(result, activeFilter);
+    }
 
     // Sort
     result = getSortedQuotes(result, sortBy);

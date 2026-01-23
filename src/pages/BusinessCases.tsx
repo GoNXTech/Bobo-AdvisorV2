@@ -111,18 +111,71 @@ const BusinessCases = () => {
     setLoading(false);
   };
 
-  const filterAndSortCases = () => {
+  const filterAndSortCases = useCallback(() => {
     let result = [...businessCases];
 
-    // Filter by search
+    // Enhanced search filter
     if (searchQuery) {
-      result = result.filter((bc) =>
-        bc.project_name.toLowerCase().includes(searchQuery.toLowerCase())
-      );
+      const query = searchQuery.toLowerCase();
+
+      // Status-based searches
+      const statusMappings: Record<string, string> = {
+        'draft': 'draft',
+        'submitted': 'submitted',
+        'approved': 'approved',
+        'rejected': 'rejected',
+        'review': 'in_review',
+      };
+
+      // Check for high ROI search
+      const hasHighRoi = query.includes('high roi') || query.includes('best roi');
+      
+      // Check for price/investment filters
+      const underPriceMatch = query.match(/under\s*([\d,]+)/);
+      const overPriceMatch = query.match(/over\s*([\d,]+)/);
+
+      let isSpecialSearch = false;
+
+      // High ROI filter
+      if (hasHighRoi) {
+        result = result.filter((bc) => bc.roi_percentage >= 50);
+        isSpecialSearch = true;
+      }
+
+      // Status filter from search
+      if (!isSpecialSearch) {
+        for (const [keyword, status] of Object.entries(statusMappings)) {
+          if (query.includes(keyword)) {
+            result = result.filter((bc) => bc.status === status);
+            isSpecialSearch = true;
+            break;
+          }
+        }
+      }
+
+      // Price filter
+      if (underPriceMatch) {
+        const maxPrice = parseInt(underPriceMatch[1].replace(/,/g, ''));
+        result = result.filter((bc) => bc.total_investment <= maxPrice);
+        isSpecialSearch = true;
+      } else if (overPriceMatch) {
+        const minPrice = parseInt(overPriceMatch[1].replace(/,/g, ''));
+        result = result.filter((bc) => bc.total_investment >= minPrice);
+        isSpecialSearch = true;
+      }
+
+      // If not a special search, do text search
+      if (!isSpecialSearch) {
+        result = result.filter((bc) =>
+          bc.project_name.toLowerCase().includes(query) ||
+          bc.executive_summary?.toLowerCase().includes(query) ||
+          bc.proposed_solution?.toLowerCase().includes(query)
+        );
+      }
     }
 
-    // Filter by status
-    if (statusFilter !== "all") {
+    // Filter by status dropdown (only if not overridden by search)
+    if (statusFilter !== "all" && !searchQuery) {
       result = result.filter((bc) => bc.status === statusFilter);
     }
 
@@ -140,7 +193,7 @@ const BusinessCases = () => {
     });
 
     setFilteredCases(result);
-  };
+  }, [businessCases, searchQuery, statusFilter, sortBy]);
 
   const handleDelete = async (id: string, projectName: string) => {
     const { error } = await supabase.from("business_cases").delete().eq("id", id);

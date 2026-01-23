@@ -200,23 +200,54 @@ const Projects = () => {
     }
   };
 
-  // Filtering and sorting
+  // Enhanced filtering and sorting
   const filteredAndSortedProjects = useMemo(() => {
     let result = [...projects];
 
-    // Search filter
+    // Enhanced search filter
     if (searchQuery) {
       const query = searchQuery.toLowerCase();
-      result = result.filter(
-        (p) =>
-          p.name.toLowerCase().includes(query) ||
-          p.description?.toLowerCase().includes(query) ||
-          p.tags?.some((t) => t.toLowerCase().includes(query))
-      );
+
+      // Check for status-based searches
+      const statusMappings: Record<string, ProjectStatus[]> = {
+        'active': ['planning', 'in_progress', 'approved', 'procuring'],
+        'pending': ['pending_approval'],
+        'approval': ['pending_approval'],
+        'completed': ['completed'],
+        'done': ['completed'],
+        'finished': ['completed'],
+        'planning': ['planning'],
+        'in progress': ['in_progress'],
+        'procuring': ['procuring'],
+        'on hold': ['on_hold'],
+        'cancelled': ['cancelled'],
+      };
+
+      let isStatusSearch = false;
+
+      // Status filter from search
+      for (const [keyword, statuses] of Object.entries(statusMappings)) {
+        if (query.includes(keyword)) {
+          result = result.filter((p) => statuses.includes(p.status));
+          isStatusSearch = true;
+          break;
+        }
+      }
+
+      // If not a status search, do text search
+      if (!isStatusSearch) {
+        result = result.filter(
+          (p) =>
+            p.name.toLowerCase().includes(query) ||
+            p.description?.toLowerCase().includes(query) ||
+            p.department?.toLowerCase().includes(query) ||
+            p.tags?.some((t) => t.toLowerCase().includes(query))
+        );
+      }
     }
 
-    // Status filter
-    if (statusFilter !== "all") {
+    // Status filter from buttons (only apply if not overridden by search)
+    if (statusFilter !== "all" && !searchQuery) {
       if (statusFilter === "active") {
         result = result.filter((p) =>
           ["planning", "in_progress", "approved", "procuring"].includes(p.status)

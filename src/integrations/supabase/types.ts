@@ -140,6 +140,93 @@ export type Database = {
           },
         ]
       }
+      deal_registrations: {
+        Row: {
+          approval_date: string | null
+          approval_expected_date: string | null
+          arrow_reference: string | null
+          close_date: string | null
+          created_at: string | null
+          customer_name: string | null
+          deal_number: string
+          id: string
+          metadata: Json | null
+          opportunity_value: number | null
+          project_id: string | null
+          protected_margin: number | null
+          quote_id: string | null
+          rebate_percentage: number | null
+          rejection_reason: string | null
+          status: string
+          submission_date: string | null
+          updated_at: string | null
+          user_id: string
+          vendor: string
+          vendor_reference: string | null
+        }
+        Insert: {
+          approval_date?: string | null
+          approval_expected_date?: string | null
+          arrow_reference?: string | null
+          close_date?: string | null
+          created_at?: string | null
+          customer_name?: string | null
+          deal_number: string
+          id?: string
+          metadata?: Json | null
+          opportunity_value?: number | null
+          project_id?: string | null
+          protected_margin?: number | null
+          quote_id?: string | null
+          rebate_percentage?: number | null
+          rejection_reason?: string | null
+          status?: string
+          submission_date?: string | null
+          updated_at?: string | null
+          user_id: string
+          vendor: string
+          vendor_reference?: string | null
+        }
+        Update: {
+          approval_date?: string | null
+          approval_expected_date?: string | null
+          arrow_reference?: string | null
+          close_date?: string | null
+          created_at?: string | null
+          customer_name?: string | null
+          deal_number?: string
+          id?: string
+          metadata?: Json | null
+          opportunity_value?: number | null
+          project_id?: string | null
+          protected_margin?: number | null
+          quote_id?: string | null
+          rebate_percentage?: number | null
+          rejection_reason?: string | null
+          status?: string
+          submission_date?: string | null
+          updated_at?: string | null
+          user_id?: string
+          vendor?: string
+          vendor_reference?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "deal_registrations_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_registrations_quote_id_fkey"
+            columns: ["quote_id"]
+            isOneToOne: false
+            referencedRelation: "quotes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       products: {
         Row: {
           brand: string
@@ -272,15 +359,72 @@ export type Database = {
         }
         Relationships: []
       }
-      purchase_orders: {
+      purchase_order_items: {
         Row: {
           created_at: string | null
+          id: string
+          po_id: string
+          product_name: string
+          quantity: number
+          sku: string | null
+          specifications: Json | null
+          total_price: number
+          unit_price: number
+          vendor: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          po_id: string
+          product_name: string
+          quantity?: number
+          sku?: string | null
+          specifications?: Json | null
+          total_price: number
+          unit_price: number
+          vendor?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          po_id?: string
+          product_name?: string
+          quantity?: number
+          sku?: string | null
+          specifications?: Json | null
+          total_price?: number
+          unit_price?: number
+          vendor?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "purchase_order_items_po_id_fkey"
+            columns: ["po_id"]
+            isOneToOne: false
+            referencedRelation: "purchase_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      purchase_orders: {
+        Row: {
+          arrow_confirmation: string | null
+          arrow_order_id: string | null
+          billing_address: Json | null
+          confirmed_at: string | null
+          created_at: string | null
+          deal_registration_id: string | null
           delivered_at: string | null
+          error_message: string | null
           estimated_delivery_date: string | null
           id: string
+          payment_terms: string | null
           po_number: string
           project_id: string | null
           quote_id: string | null
+          shipped_at: string | null
+          shipping_address: Json | null
+          shipping_method: string | null
           status: string
           submitted_at: string | null
           submitted_to_vendor_at: string | null
@@ -291,15 +435,27 @@ export type Database = {
           vendor: string | null
           vendor_order_number: string | null
           vendor_response: Json | null
+          workflow_status: string | null
+          workflow_steps: Json | null
         }
         Insert: {
+          arrow_confirmation?: string | null
+          arrow_order_id?: string | null
+          billing_address?: Json | null
+          confirmed_at?: string | null
           created_at?: string | null
+          deal_registration_id?: string | null
           delivered_at?: string | null
+          error_message?: string | null
           estimated_delivery_date?: string | null
           id?: string
+          payment_terms?: string | null
           po_number: string
           project_id?: string | null
           quote_id?: string | null
+          shipped_at?: string | null
+          shipping_address?: Json | null
+          shipping_method?: string | null
           status?: string
           submitted_at?: string | null
           submitted_to_vendor_at?: string | null
@@ -310,15 +466,27 @@ export type Database = {
           vendor?: string | null
           vendor_order_number?: string | null
           vendor_response?: Json | null
+          workflow_status?: string | null
+          workflow_steps?: Json | null
         }
         Update: {
+          arrow_confirmation?: string | null
+          arrow_order_id?: string | null
+          billing_address?: Json | null
+          confirmed_at?: string | null
           created_at?: string | null
+          deal_registration_id?: string | null
           delivered_at?: string | null
+          error_message?: string | null
           estimated_delivery_date?: string | null
           id?: string
+          payment_terms?: string | null
           po_number?: string
           project_id?: string | null
           quote_id?: string | null
+          shipped_at?: string | null
+          shipping_address?: Json | null
+          shipping_method?: string | null
           status?: string
           submitted_at?: string | null
           submitted_to_vendor_at?: string | null
@@ -329,8 +497,17 @@ export type Database = {
           vendor?: string | null
           vendor_order_number?: string | null
           vendor_response?: Json | null
+          workflow_status?: string | null
+          workflow_steps?: Json | null
         }
         Relationships: [
+          {
+            foreignKeyName: "purchase_orders_deal_registration_id_fkey"
+            columns: ["deal_registration_id"]
+            isOneToOne: false
+            referencedRelation: "deal_registrations"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "purchase_orders_project_id_fkey"
             columns: ["project_id"]
@@ -353,14 +530,19 @@ export type Database = {
           budget_cycle_custom: Json | null
           conversation_id: string | null
           created_at: string | null
+          deal_registration_id: string | null
+          deal_registration_status: string | null
           expiration_period_days: number
           expires_at: string
           id: string
+          inventory_status: Json | null
           is_renewal: boolean
+          last_inventory_check: string | null
           notes: string | null
           original_quote_id: string | null
           products: Json
           project_id: string | null
+          purchased_at: string | null
           quote_number: string
           renewal_date: string | null
           stage: string
@@ -375,14 +557,19 @@ export type Database = {
           budget_cycle_custom?: Json | null
           conversation_id?: string | null
           created_at?: string | null
+          deal_registration_id?: string | null
+          deal_registration_status?: string | null
           expiration_period_days?: number
           expires_at: string
           id?: string
+          inventory_status?: Json | null
           is_renewal?: boolean
+          last_inventory_check?: string | null
           notes?: string | null
           original_quote_id?: string | null
           products: Json
           project_id?: string | null
+          purchased_at?: string | null
           quote_number: string
           renewal_date?: string | null
           stage?: string
@@ -397,14 +584,19 @@ export type Database = {
           budget_cycle_custom?: Json | null
           conversation_id?: string | null
           created_at?: string | null
+          deal_registration_id?: string | null
+          deal_registration_status?: string | null
           expiration_period_days?: number
           expires_at?: string
           id?: string
+          inventory_status?: Json | null
           is_renewal?: boolean
+          last_inventory_check?: string | null
           notes?: string | null
           original_quote_id?: string | null
           products?: Json
           project_id?: string | null
+          purchased_at?: string | null
           quote_number?: string
           renewal_date?: string | null
           stage?: string
@@ -420,6 +612,13 @@ export type Database = {
             columns: ["conversation_id"]
             isOneToOne: false
             referencedRelation: "conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quotes_deal_registration_id_fkey"
+            columns: ["deal_registration_id"]
+            isOneToOne: false
+            referencedRelation: "deal_registrations"
             referencedColumns: ["id"]
           },
           {

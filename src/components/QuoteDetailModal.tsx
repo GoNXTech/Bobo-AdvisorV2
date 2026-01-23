@@ -26,6 +26,7 @@ import {
   Monitor,
   Wifi,
   RefreshCw,
+  Loader2,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
@@ -37,6 +38,9 @@ import {
   StageTimeline,
   StageHistoryEntry,
 } from "./QuoteLifecycle";
+import { arrowApi, WorkflowResult } from "@/lib/arrowApi";
+import { WorkflowProgressModal } from "./WorkflowProgressModal";
+import { InventoryStatusBadge } from "./InventoryStatusBadge";
 
 interface QuoteProduct {
   name: string;
@@ -107,6 +111,8 @@ export const QuoteDetailModal = ({
 }: QuoteDetailModalProps) => {
   const { toast } = useToast();
   const [isSubmittingPO, setIsSubmittingPO] = useState(false);
+  const [showWorkflowModal, setShowWorkflowModal] = useState(false);
+  const [workflowResult, setWorkflowResult] = useState<WorkflowResult | null>(null);
 
   if (!quote) return null;
 
@@ -162,44 +168,36 @@ export const QuoteDetailModal = ({
 
   const handleSubmitPO = async () => {
     setIsSubmittingPO(true);
+    setShowWorkflowModal(true);
+    setWorkflowResult({ 
+      status: "running", 
+      steps: [], 
+      quoteId: quote.id, 
+      startTime: new Date().toISOString() 
+    });
     
     try {
-      // Get current user
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error("Not authenticated");
+      // Execute the full procurement workflow via Edge Function
+      const result = await arrowApi.executeProcurementWorkflow(quote.id);
+      setWorkflowResult(result);
 
-      // Generate PO number
-      const poNumber = `PO-${quote.quote_number.replace('NXT-', '')}`;
+      if (result.status === "completed") {
+        // Update quote stage to "procure"
+        if (onStageChange) {
+          onStageChange("procure", `PO ${result.poNumber} submitted via Arrow`);
+        }
 
-      // Create PO record in database
-      const { data: poData, error: poError } = await supabase
-        .from('purchase_orders')
-        .insert({
-          quote_id: quote.id,
-          user_id: user.id,
-          po_number: poNumber,
-          status: 'pending_submission',
-          total_amount: quote.total_amount,
-          vendor: 'Arrow Electronics',
-          submitted_at: new Date().toISOString()
-        })
-        .select()
-        .single();
-
-      if (poError) throw poError;
-
-      // Update quote stage to "procure"
-      if (onStageChange) {
-        onStageChange("procure", `PO ${poNumber} submitted`);
+        toast({
+          title: "PO Submitted Successfully!",
+          description: `Order ${result.arrowOrderId} confirmed by Arrow Electronics.`,
+        });
+      } else if (result.status === "failed") {
+        throw new Error(result.error || "Workflow failed");
       }
-
-      toast({
-        title: "PO Submitted Successfully!",
-        description: `Purchase Order ${poNumber} has been created and is ready for processing.`,
-      });
 
     } catch (error: any) {
       console.error('Error submitting PO:', error);
+      setWorkflowResult(prev => prev ? { ...prev, status: "failed", error: error.message } : null);
       toast({
         title: "Submission Failed",
         description: error.message || "Failed to submit PO. Please try again.",
@@ -208,6 +206,10 @@ export const QuoteDetailModal = ({
     } finally {
       setIsSubmittingPO(false);
     }
+  };
+
+  const handleWorkflowComplete = () => {
+    setShowWorkflowModal(false);
   };
 
   return (
@@ -513,6 +515,13 @@ export const QuoteDetailModal = ({
           </div>
         </div>
       </DialogContent>
+
+      <WorkflowProgressModal
+        open={showWorkflowModal}
+        onClose={() => setShowWorkflowModal(false)}
+        workflow={workflowResult}
+        onComplete={handleWorkflowComplete}
+      />
     </Dialog>
   );
 };

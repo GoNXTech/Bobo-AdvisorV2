@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Trash2, Calendar, RefreshCw, Eye, Mail, FolderPlus, Folder, ShoppingCart } from "lucide-react";
+import { Trash2, Calendar, RefreshCw, Eye, Mail, FolderPlus, Folder, ShoppingCart, Loader2 } from "lucide-react";
 import {
   QuoteStage,
   StageBadge,
@@ -16,6 +16,9 @@ import { EmailQuoteModal } from "./EmailQuoteModal";
 import { AddQuoteToProjectModal } from "./AddQuoteToProjectModal";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { arrowApi, WorkflowResult } from "@/lib/arrowApi";
+import { WorkflowProgressModal } from "./WorkflowProgressModal";
+import { InventoryStatusBadge } from "./InventoryStatusBadge";
 
 interface QuoteProduct {
   name: string;
@@ -23,6 +26,8 @@ interface QuoteProduct {
   msrp: number;
   tier: string;
   specifications?: Record<string, string>;
+  sku?: string;
+  quantity?: number;
 }
 
 interface QuoteCardProps {
@@ -80,6 +85,8 @@ export const QuoteCard = ({
   const [emailModalOpen, setEmailModalOpen] = useState(false);
   const [projectModalOpen, setProjectModalOpen] = useState(false);
   const [isSubmittingPO, setIsSubmittingPO] = useState(false);
+  const [showWorkflowModal, setShowWorkflowModal] = useState(false);
+  const [workflowResult, setWorkflowResult] = useState<WorkflowResult | null>(null);
   const { toast } = useToast();
   
   const product = quote.products[0];
@@ -119,38 +126,34 @@ export const QuoteCard = ({
   const handleSubmitPO = async (e: React.MouseEvent) => {
     e.stopPropagation();
     setIsSubmittingPO(true);
+    setShowWorkflowModal(true);
+    setWorkflowResult({ 
+      status: "running", 
+      steps: [], 
+      quoteId: quote.id, 
+      startTime: new Date().toISOString() 
+    });
     
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error("Not authenticated");
+      // Execute the full procurement workflow via Edge Function
+      const result = await arrowApi.executeProcurementWorkflow(quote.id);
+      setWorkflowResult(result);
 
-      const poNumber = `PO-${quote.quote_number.replace('NXT-', '')}`;
+      if (result.status === "completed") {
+        // Update quote stage to "procure"
+        onStageChange("procure", `PO ${result.poNumber} submitted via Arrow`);
 
-      const { error: poError } = await supabase
-        .from('purchase_orders')
-        .insert({
-          quote_id: quote.id,
-          user_id: user.id,
-          project_id: quote.project_id || null,
-          po_number: poNumber,
-          status: 'pending_submission',
-          total_amount: quote.total_amount,
-          vendor: 'Arrow Electronics',
-          submitted_at: new Date().toISOString()
+        toast({
+          title: "PO Submitted Successfully!",
+          description: `Order ${result.arrowOrderId} confirmed by Arrow Electronics.`,
         });
-
-      if (poError) throw poError;
-
-      // Update quote stage to "procure"
-      onStageChange("procure", `PO ${poNumber} submitted`);
-
-      toast({
-        title: "PO Submitted!",
-        description: `Purchase Order ${poNumber} has been created.`,
-      });
+      } else if (result.status === "failed") {
+        throw new Error(result.error || "Workflow failed");
+      }
 
     } catch (error: any) {
       console.error('Error submitting PO:', error);
+      setWorkflowResult(prev => prev ? { ...prev, status: "failed", error: error.message } : null);
       toast({
         title: "Submission Failed",
         description: error.message || "Failed to submit PO.",
@@ -159,6 +162,11 @@ export const QuoteCard = ({
     } finally {
       setIsSubmittingPO(false);
     }
+  };
+
+  const handleWorkflowComplete = () => {
+    setShowWorkflowModal(false);
+    onProjectChange?.();
   };
 
   return (
@@ -240,6 +248,13 @@ export const QuoteCard = ({
                 <span>Created {formatDate(quote.created_at)}</span>
               </div>
               <Badge className={tier.className}>{tier.label}</Badge>
+              {product && (
+                <InventoryStatusBadge
+                  productName={product.name}
+                  quantity={product.quantity || 1}
+                  compact
+                />
+              )}
               {quote.project_name && (
                 <Badge variant="outline" className="gap-1 text-xs">
                   <Folder className="w-3 h-3" />
@@ -352,6 +367,13 @@ export const QuoteCard = ({
         quoteAmount={quote.total_amount}
         currentProjectId={quote.project_id}
         onSuccess={onProjectChange}
+      />
+
+      <WorkflowProgressModal
+        open={showWorkflowModal}
+        onClose={() => setShowWorkflowModal(false)}
+        workflow={workflowResult}
+        onComplete={handleWorkflowComplete}
       />
     </>
   );

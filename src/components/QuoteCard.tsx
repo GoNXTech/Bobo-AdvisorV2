@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Trash2, Calendar, RefreshCw, Eye, Mail, FolderPlus, Folder, ShoppingCart, Loader2 } from "lucide-react";
+import { Trash2, Calendar, RefreshCw, Eye, Mail, FolderPlus, Folder, Clock } from "lucide-react";
 import {
   QuoteStage,
   StageBadge,
@@ -14,11 +14,11 @@ import {
 import { cn } from "@/lib/utils";
 import { EmailQuoteModal } from "./EmailQuoteModal";
 import { AddQuoteToProjectModal } from "./AddQuoteToProjectModal";
-import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { arrowApi, WorkflowResult } from "@/lib/arrowApi";
+import { WorkflowResult } from "@/lib/arrowApi";
 import { WorkflowProgressModal } from "./WorkflowProgressModal";
 import { InventoryStatusBadge } from "./InventoryStatusBadge";
+import { QuoteActionButton } from "./QuoteActionButton";
 
 interface QuoteProduct {
   name: string;
@@ -46,6 +46,11 @@ interface QuoteCardProps {
     budget_cycle: string | null;
     project_id?: string | null;
     project_name?: string | null;
+    financial_approver_name?: string | null;
+    financial_approver_email?: string | null;
+    approval_requested_at?: string | null;
+    approved_at?: string | null;
+    deal_registration_status?: string | null;
   };
   onView: () => void;
   onDelete: (e: React.MouseEvent) => void;
@@ -84,7 +89,6 @@ export const QuoteCard = ({
 }: QuoteCardProps) => {
   const [emailModalOpen, setEmailModalOpen] = useState(false);
   const [projectModalOpen, setProjectModalOpen] = useState(false);
-  const [isSubmittingPO, setIsSubmittingPO] = useState(false);
   const [showWorkflowModal, setShowWorkflowModal] = useState(false);
   const [workflowResult, setWorkflowResult] = useState<WorkflowResult | null>(null);
   const { toast } = useToast();
@@ -93,6 +97,7 @@ export const QuoteCard = ({
   const tier = tierConfig[product?.tier] || tierConfig.standard;
   const isExpired = quote.stage === "expired";
   const isProcured = quote.stage === "procure";
+  const isAwaitingApproval = quote.stage === "approval";
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString("en-US", {
@@ -120,47 +125,6 @@ export const QuoteCard = ({
       onToggleSelect(quote.id);
     } else {
       onView();
-    }
-  };
-
-  const handleSubmitPO = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setIsSubmittingPO(true);
-    setShowWorkflowModal(true);
-    setWorkflowResult({ 
-      status: "running", 
-      steps: [], 
-      quoteId: quote.id, 
-      startTime: new Date().toISOString() 
-    });
-    
-    try {
-      // Execute the full procurement workflow via Edge Function
-      const result = await arrowApi.executeProcurementWorkflow(quote.id);
-      setWorkflowResult(result);
-
-      if (result.status === "completed") {
-        // Update quote stage to "procure"
-        onStageChange("procure", `PO ${result.poNumber} submitted via Arrow`);
-
-        toast({
-          title: "PO Submitted Successfully!",
-          description: `Order ${result.arrowOrderId} confirmed by Arrow Electronics.`,
-        });
-      } else if (result.status === "failed") {
-        throw new Error(result.error || "Workflow failed");
-      }
-
-    } catch (error: any) {
-      console.error('Error submitting PO:', error);
-      setWorkflowResult(prev => prev ? { ...prev, status: "failed", error: error.message } : null);
-      toast({
-        title: "Submission Failed",
-        description: error.message || "Failed to submit PO.",
-        variant: "destructive",
-      });
-    } finally {
-      setIsSubmittingPO(false);
     }
   };
 
@@ -306,36 +270,11 @@ export const QuoteCard = ({
                 currentStage={quote.stage}
                 onStageChange={onStageChange}
               />
-              {isProcured ? (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled
-                  className="gap-1"
-                >
-                  <ShoppingCart className="w-4 h-4" />
-                  PO Sent
-                </Button>
-              ) : !isExpired && (
-                <Button
-                  size="sm"
-                  className="gap-1 bg-primary hover:bg-primary/90"
-                  disabled={isSubmittingPO}
-                  onClick={handleSubmitPO}
-                >
-                  {isSubmittingPO ? (
-                    <>
-                      <div className="w-4 h-4 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin" />
-                      Submitting...
-                    </>
-                  ) : (
-                    <>
-                      <ShoppingCart className="w-4 h-4" />
-                      Submit PO
-                    </>
-                  )}
-                </Button>
-              )}
+              <QuoteActionButton
+                quote={quote}
+                onStageChange={onStageChange}
+                onRefresh={onProjectChange}
+              />
               <Button
                 variant="ghost"
                 size="sm"

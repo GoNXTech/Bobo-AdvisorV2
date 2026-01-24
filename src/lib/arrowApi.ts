@@ -98,22 +98,36 @@ class ArrowApiClient {
     });
   }
 
-  async submitDealRegistration(data: {
-    quoteId: string;
-    vendor: string;
-    customerName: string;
-    opportunityValue: number;
-    closeDate: string;
-    products: Array<{
-      sku: string;
-      name: string;
-      quantity: number;
-      unitPrice: number;
-    }>;
-  }): Promise<DealRegistrationResult> {
+  async submitDealRegistration(
+    quoteIdOrData: string | {
+      quoteId: string;
+      vendor: string;
+      customerName: string;
+      opportunityValue: number;
+      closeDate: string;
+      products: Array<{
+        sku: string;
+        name: string;
+        quantity: number;
+        unitPrice: number;
+      }>;
+    },
+    productName?: string,
+    amount?: number
+  ): Promise<DealRegistrationResult> {
+    // Support both simplified and full API
+    if (typeof quoteIdOrData === "string") {
+      return this.callEdgeFunction({
+        action: "submit_deal",
+        quoteId: quoteIdOrData,
+        vendor: productName ? this.determineVendor(productName) : "Unknown",
+        opportunityValue: amount || 0,
+        products: productName ? [{ name: productName, quantity: 1, unitPrice: amount || 0, sku: this.generateSku(productName) }] : [],
+      });
+    }
     return this.callEdgeFunction({
       action: "submit_deal",
-      ...data,
+      ...quoteIdOrData,
     });
   }
 

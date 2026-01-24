@@ -284,6 +284,7 @@ export type Database = {
           company_size: string | null
           created_at: string | null
           email: string
+          financial_approvers: Json | null
           full_name: string
           id: string
           industry: string | null
@@ -295,6 +296,7 @@ export type Database = {
           company_size?: string | null
           created_at?: string | null
           email: string
+          financial_approvers?: Json | null
           full_name: string
           id: string
           industry?: string | null
@@ -306,6 +308,7 @@ export type Database = {
           company_size?: string | null
           created_at?: string | null
           email?: string
+          financial_approvers?: Json | null
           full_name?: string
           id?: string
           industry?: string | null
@@ -524,16 +527,73 @@ export type Database = {
           },
         ]
       }
+      quote_approval_history: {
+        Row: {
+          action: string
+          actor_email: string
+          actor_name: string | null
+          created_at: string | null
+          id: string
+          ip_address: string | null
+          metadata: Json | null
+          notes: string | null
+          quote_id: string | null
+          user_agent: string | null
+        }
+        Insert: {
+          action: string
+          actor_email: string
+          actor_name?: string | null
+          created_at?: string | null
+          id?: string
+          ip_address?: string | null
+          metadata?: Json | null
+          notes?: string | null
+          quote_id?: string | null
+          user_agent?: string | null
+        }
+        Update: {
+          action?: string
+          actor_email?: string
+          actor_name?: string | null
+          created_at?: string | null
+          id?: string
+          ip_address?: string | null
+          metadata?: Json | null
+          notes?: string | null
+          quote_id?: string | null
+          user_agent?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quote_approval_history_quote_id_fkey"
+            columns: ["quote_id"]
+            isOneToOne: false
+            referencedRelation: "quotes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       quotes: {
         Row: {
+          approval_notes: string | null
+          approval_requested_at: string | null
+          approval_token: string | null
+          approved_at: string | null
+          approved_by_email: string | null
           budget_cycle: string | null
           budget_cycle_custom: Json | null
           conversation_id: string | null
           created_at: string | null
           deal_registration_id: string | null
           deal_registration_status: string | null
+          denial_reason: string | null
+          denied_at: string | null
+          evaluation_started_at: string | null
           expiration_period_days: number
           expires_at: string
+          financial_approver_email: string | null
+          financial_approver_name: string | null
           id: string
           inventory_status: Json | null
           is_renewal: boolean
@@ -553,14 +613,24 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          approval_notes?: string | null
+          approval_requested_at?: string | null
+          approval_token?: string | null
+          approved_at?: string | null
+          approved_by_email?: string | null
           budget_cycle?: string | null
           budget_cycle_custom?: Json | null
           conversation_id?: string | null
           created_at?: string | null
           deal_registration_id?: string | null
           deal_registration_status?: string | null
+          denial_reason?: string | null
+          denied_at?: string | null
+          evaluation_started_at?: string | null
           expiration_period_days?: number
           expires_at: string
+          financial_approver_email?: string | null
+          financial_approver_name?: string | null
           id?: string
           inventory_status?: Json | null
           is_renewal?: boolean
@@ -580,14 +650,24 @@ export type Database = {
           user_id: string
         }
         Update: {
+          approval_notes?: string | null
+          approval_requested_at?: string | null
+          approval_token?: string | null
+          approved_at?: string | null
+          approved_by_email?: string | null
           budget_cycle?: string | null
           budget_cycle_custom?: Json | null
           conversation_id?: string | null
           created_at?: string | null
           deal_registration_id?: string | null
           deal_registration_status?: string | null
+          denial_reason?: string | null
+          denied_at?: string | null
+          evaluation_started_at?: string | null
           expiration_period_days?: number
           expires_at?: string
+          financial_approver_email?: string | null
+          financial_approver_name?: string | null
           id?: string
           inventory_status?: Json | null
           is_renewal?: boolean

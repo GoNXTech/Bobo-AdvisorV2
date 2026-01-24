@@ -2,3 +2,12 @@ project_id = "kabqzziwcrixouvqcmdf"
 
 [functions.bobo-chat]
 verify_jwt = true
+
+[functions.arrow-api]
+verify_jwt = true
+
+[functions.send-approval-email]
+verify_jwt = true
+
+[functions.handle-quote-approval]
+verify_jwt = false

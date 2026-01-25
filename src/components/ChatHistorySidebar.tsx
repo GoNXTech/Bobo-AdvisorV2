@@ -25,8 +25,12 @@ import {
 } from "@/components/ui/alert-dialog";
 
 interface Message {
-  role: "user" | "assistant";
+  role: "user" | "assistant" | "system";
   content: string;
+  metadata?: {
+    type?: string;
+    [key: string]: any;
+  };
 }
 
 interface Conversation {

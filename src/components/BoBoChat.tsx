@@ -1051,21 +1051,50 @@ export const BoBoChat = ({ onClose, initialConversationId }: BoBoChatProps) => {
                 {messages.map((message, index) => (
                   <div
                     key={index}
-                    className={`flex gap-3 ${message.role === "user" ? "justify-end" : "justify-start"}`}
+                    className={cn(
+                      "flex gap-3",
+                      message.role === "user" ? "justify-end" : "justify-start",
+                      message.role === "system" && "justify-center"
+                    )}
                   >
                     {message.role === "assistant" && (
                       <div className="w-8 h-8 bg-gradient-hero rounded-full flex items-center justify-center flex-shrink-0">
                         <Bot className="w-5 h-5 text-white" />
                       </div>
                     )}
+                    {message.role === "system" && (
+                      <div className="w-8 h-8 bg-amber-500 rounded-full flex items-center justify-center flex-shrink-0">
+                        <Sparkles className="w-5 h-5 text-white" />
+                      </div>
+                    )}
                     <div
-                      className={`max-w-[80%] rounded-lg p-4 ${
-                        message.role === "user"
-                          ? "bg-primary text-primary-foreground"
-                          : "bg-muted"
-                      }`}
+                      className={cn(
+                        "max-w-[80%] rounded-lg p-4",
+                        message.role === "user" && "bg-primary text-primary-foreground",
+                        message.role === "assistant" && "bg-muted",
+                        message.role === "system" && "bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800"
+                      )}
                     >
-                      <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+                      {message.role === "system" ? (
+                        <div className="text-sm whitespace-pre-wrap prose prose-sm dark:prose-invert max-w-none">
+                          {message.content.split('\n').map((line, lineIndex) => {
+                            // Parse bold markdown
+                            const parts = line.split(/(\*\*[^*]+\*\*)/g);
+                            return (
+                              <p key={lineIndex} className="mb-1 last:mb-0">
+                                {parts.map((part, partIndex) => {
+                                  if (part.startsWith('**') && part.endsWith('**')) {
+                                    return <strong key={partIndex}>{part.slice(2, -2)}</strong>;
+                                  }
+                                  return part;
+                                })}
+                              </p>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+                      )}
                     </div>
                     {message.role === "user" && (
                       <div className="w-8 h-8 bg-accent rounded-full flex items-center justify-center flex-shrink-0">

@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useLocation } from 'react-router-dom';
@@ -11,12 +11,34 @@ export interface BoBoMessage {
   content: string;
   context?: PageContext;
   created_at: string;
+  metadata?: {
+    type?: string;
+    [key: string]: any;
+  };
 }
 
 interface FilterAction {
   type: 'filter';
   filterType: string;
   filterValue: string;
+}
+
+interface DealNotification {
+  id: string;
+  type: 'deal_approved' | 'deal_rejected';
+  title: string;
+  message: string;
+  metadata: {
+    dealId: string;
+    dealNumber: string;
+    quoteId?: string;
+    vendor: string;
+    protectedMargin?: number;
+    rebatePercentage?: number;
+    rejectionReason?: string;
+  };
+  read: boolean;
+  created_at: string;
 }
 
 interface BoBoContextValue {
@@ -33,6 +55,7 @@ interface BoBoContextValue {
   setSearchQuery: (query: string) => void;
   onFilterAction?: (action: FilterAction) => void;
   setOnFilterAction: (handler: ((action: FilterAction) => void) | undefined) => void;
+  addSystemMessage: (message: Omit<BoBoMessage, 'id' | 'created_at'>) => void;
 }
 
 const BoBoContext = createContext<BoBoContextValue | null>(null);
@@ -96,6 +119,160 @@ export function BoBoProvider({ children }: { children: ReactNode }) {
   
   const { toast } = useToast();
   const location = useLocation();
+  const dealChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const notificationChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+
+  // Add system message to chat (for notifications)
+  const addSystemMessage = useCallback((message: Omit<BoBoMessage, 'id' | 'created_at'>) => {
+    const newMessage: BoBoMessage = {
+      ...message,
+      id: `system-${Date.now()}`,
+      created_at: new Date().toISOString(),
+    };
+    setMessages(prev => [...prev, newMessage]);
+    
+    // Auto-expand BoBo when a system message arrives
+    setIsExpanded(true);
+  }, []);
+
+  // Setup realtime subscriptions for deal registration and notifications
+  useEffect(() => {
+    let mounted = true;
+
+    const setupRealtimeSubscriptions = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session || !mounted) return;
+
+      // Subscribe to user_notifications for deal approvals
+      notificationChannelRef.current = supabase
+        .channel('bobo-notifications')
+        .on(
+          'postgres_changes',
+          {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'user_notifications',
+            filter: `user_id=eq.${session.user.id}`,
+          },
+          (payload) => {
+            const notification = payload.new as DealNotification;
+            
+            if (notification.type === 'deal_approved') {
+              const { dealNumber, vendor, protectedMargin, rebatePercentage, quoteId } = notification.metadata;
+              
+              let content = `🎉 **Great News! Deal Registration Approved!**\n\n`;
+              content += `Your deal registration **${dealNumber}** for **${vendor}** has been approved by the vendor!\n\n`;
+              content += `**Benefits Unlocked:**\n`;
+              content += `• Protected Margin: **${protectedMargin || 8}%**\n`;
+              content += `• Rebate: **${rebatePercentage || 3}%**\n\n`;
+              content += `Your quote now has vendor-protected pricing locked in. You can proceed with requesting financial approval.`;
+
+              addSystemMessage({
+                role: 'system',
+                content,
+                metadata: {
+                  type: 'deal_approved',
+                  ...notification.metadata,
+                },
+              });
+
+              toast({
+                title: '🎉 Deal Approved!',
+                description: `Deal ${dealNumber} for ${vendor} approved with ${protectedMargin || 8}% margin`,
+              });
+            } else if (notification.type === 'deal_rejected') {
+              const { dealNumber, vendor, rejectionReason } = notification.metadata;
+              
+              let content = `❌ **Deal Registration Update**\n\n`;
+              content += `Your deal registration **${dealNumber}** for **${vendor}** was not approved.\n\n`;
+              content += `**Reason:** ${rejectionReason || 'No reason provided'}\n\n`;
+              content += `You can still proceed with the quote, but special margin protection won't apply.`;
+
+              addSystemMessage({
+                role: 'system',
+                content,
+                metadata: {
+                  type: 'deal_rejected',
+                  ...notification.metadata,
+                },
+              });
+
+              toast({
+                title: '❌ Deal Rejected',
+                description: `Deal ${dealNumber} was rejected`,
+                variant: 'destructive',
+              });
+            }
+          }
+        )
+        .subscribe();
+
+      // Also listen to deal_registrations directly for status changes
+      dealChannelRef.current = supabase
+        .channel('deal-status-updates')
+        .on(
+          'postgres_changes',
+          {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'deal_registrations',
+            filter: `user_id=eq.${session.user.id}`,
+          },
+          (payload) => {
+            const deal = payload.new as any;
+            const oldDeal = payload.old as any;
+            
+            // Only notify on status change
+            if (deal.status !== oldDeal.status && deal.status === 'approved') {
+              // Update related quote's deal_registration_status
+              if (deal.quote_id) {
+                supabase
+                  .from('quotes')
+                  .update({ 
+                    deal_registration_status: 'approved',
+                    updated_at: new Date().toISOString(),
+                  })
+                  .eq('id', deal.quote_id)
+                  .then(() => {
+                    console.log('Quote deal_registration_status updated');
+                  });
+              }
+            }
+          }
+        )
+        .subscribe();
+
+      // Periodically check for pending deal approvals (simulates Arrow webhook)
+      const checkPendingDeals = async () => {
+        try {
+          await supabase.functions.invoke('deal-registration-webhook', {
+            body: { action: 'check_pending' },
+          });
+        } catch (error) {
+          console.error('Error checking pending deals:', error);
+        }
+      };
+
+      // Check every 20 seconds for demo purposes
+      const intervalId = setInterval(checkPendingDeals, 20000);
+
+      return () => {
+        clearInterval(intervalId);
+      };
+    };
+
+    setupRealtimeSubscriptions();
+
+    return () => {
+      mounted = false;
+      if (dealChannelRef.current) {
+        supabase.removeChannel(dealChannelRef.current);
+      }
+      if (notificationChannelRef.current) {
+        supabase.removeChannel(notificationChannelRef.current);
+      }
+    };
+  }, [addSystemMessage, toast]);
 
   // Update context based on current route
   useEffect(() => {
@@ -332,6 +509,7 @@ export function BoBoProvider({ children }: { children: ReactNode }) {
     setSearchQuery,
     onFilterAction,
     setOnFilterAction,
+    addSystemMessage,
   };
 
   return (

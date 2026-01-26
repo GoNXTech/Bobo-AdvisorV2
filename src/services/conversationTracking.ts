@@ -74,16 +74,22 @@ export async function trackMessage(
 
     if (messageError) throw messageError;
 
-    // Update conversation counts
+    // Update conversation counts - fetch current values first
+    const { data: currentConvo } = await supabase
+      .from("bobo_conversations")
+      .select("user_messages, bobo_messages")
+      .eq("id", conversationId)
+      .single();
+
     const updateData: Record<string, any> = {
       total_messages: messageSequence,
       last_message_at: new Date().toISOString(),
     };
 
     if (role === "user") {
-      await supabase.rpc("increment_user_messages", { conv_id: conversationId });
+      updateData.user_messages = (currentConvo?.user_messages || 0) + 1;
     } else if (role === "assistant") {
-      await supabase.rpc("increment_bobo_messages", { conv_id: conversationId });
+      updateData.bobo_messages = (currentConvo?.bobo_messages || 0) + 1;
     }
 
     await supabase

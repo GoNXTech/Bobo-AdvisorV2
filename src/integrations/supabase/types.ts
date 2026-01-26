@@ -14,6 +14,285 @@ export type Database = {
   }
   public: {
     Tables: {
+      bobo_conversations: {
+        Row: {
+          bobo_helpfulness_rating: number | null
+          bobo_messages: number | null
+          business_case_generated_id: string | null
+          contained_budget_constraints: boolean | null
+          contained_competitor_mentions: boolean | null
+          contained_pricing_questions: boolean | null
+          contained_technical_questions: boolean | null
+          contained_urgency_signals: boolean | null
+          conversation_quality_score: number | null
+          conversation_title: string | null
+          conversation_type: string | null
+          created_at: string | null
+          ended_at: string | null
+          id: string
+          last_message_at: string | null
+          outcome: string | null
+          quote_generated_id: string | null
+          session_id: string
+          started_at: string | null
+          total_messages: number | null
+          updated_at: string | null
+          user_company: string | null
+          user_company_size: string | null
+          user_id: string
+          user_industry: string | null
+          user_messages: number | null
+          user_role: string | null
+          user_satisfaction_rating: number | null
+        }
+        Insert: {
+          bobo_helpfulness_rating?: number | null
+          bobo_messages?: number | null
+          business_case_generated_id?: string | null
+          contained_budget_constraints?: boolean | null
+          contained_competitor_mentions?: boolean | null
+          contained_pricing_questions?: boolean | null
+          contained_technical_questions?: boolean | null
+          contained_urgency_signals?: boolean | null
+          conversation_quality_score?: number | null
+          conversation_title?: string | null
+          conversation_type?: string | null
+          created_at?: string | null
+          ended_at?: string | null
+          id?: string
+          last_message_at?: string | null
+          outcome?: string | null
+          quote_generated_id?: string | null
+          session_id: string
+          started_at?: string | null
+          total_messages?: number | null
+          updated_at?: string | null
+          user_company?: string | null
+          user_company_size?: string | null
+          user_id: string
+          user_industry?: string | null
+          user_messages?: number | null
+          user_role?: string | null
+          user_satisfaction_rating?: number | null
+        }
+        Update: {
+          bobo_helpfulness_rating?: number | null
+          bobo_messages?: number | null
+          business_case_generated_id?: string | null
+          contained_budget_constraints?: boolean | null
+          contained_competitor_mentions?: boolean | null
+          contained_pricing_questions?: boolean | null
+          contained_technical_questions?: boolean | null
+          contained_urgency_signals?: boolean | null
+          conversation_quality_score?: number | null
+          conversation_title?: string | null
+          conversation_type?: string | null
+          created_at?: string | null
+          ended_at?: string | null
+          id?: string
+          last_message_at?: string | null
+          outcome?: string | null
+          quote_generated_id?: string | null
+          session_id?: string
+          started_at?: string | null
+          total_messages?: number | null
+          updated_at?: string | null
+          user_company?: string | null
+          user_company_size?: string | null
+          user_id?: string
+          user_industry?: string | null
+          user_messages?: number | null
+          user_role?: string | null
+          user_satisfaction_rating?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bobo_conversations_business_case_generated_id_fkey"
+            columns: ["business_case_generated_id"]
+            isOneToOne: false
+            referencedRelation: "business_cases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bobo_conversations_quote_generated_id_fkey"
+            columns: ["quote_generated_id"]
+            isOneToOne: false
+            referencedRelation: "quotes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bobo_messages: {
+        Row: {
+          confidence_score: number | null
+          conversation_id: string
+          created_at: string | null
+          detected_intent: string | null
+          device_type: string | null
+          id: string
+          mentioned_budget: number | null
+          mentioned_price_range: Json | null
+          mentioned_products: Json | null
+          mentioned_quantity: number | null
+          mentioned_timeline: string | null
+          mentioned_vendors: Json | null
+          mentions_competition: boolean | null
+          message_sequence: number
+          message_text: string
+          parent_message_id: string | null
+          response_time_ms: number | null
+          role: string
+          sentiment: string | null
+          sentiment_score: number | null
+          shows_decision_authority: boolean | null
+          shows_price_sensitivity: boolean | null
+          shows_technical_expertise: boolean | null
+          shows_urgency: boolean | null
+          tokens_used: number | null
+          user_id: string
+          was_helpful: boolean | null
+        }
+        Insert: {
+          confidence_score?: number | null
+          conversation_id: string
+          created_at?: string | null
+          detected_intent?: string | null
+          device_type?: string | null
+          id?: string
+          mentioned_budget?: number | null
+          mentioned_price_range?: Json | null
+          mentioned_products?: Json | null
+          mentioned_quantity?: number | null
+          mentioned_timeline?: string | null
+          mentioned_vendors?: Json | null
+          mentions_competition?: boolean | null
+          message_sequence: number
+          message_text: string
+          parent_message_id?: string | null
+          response_time_ms?: number | null
+          role: string
+          sentiment?: string | null
+          sentiment_score?: number | null
+          shows_decision_authority?: boolean | null
+          shows_price_sensitivity?: boolean | null
+          shows_technical_expertise?: boolean | null
+          shows_urgency?: boolean | null
+          tokens_used?: number | null
+          user_id: string
+          was_helpful?: boolean | null
+        }
+        Update: {
+          confidence_score?: number | null
+          conversation_id?: string
+          created_at?: string | null
+          detected_intent?: string | null
+          device_type?: string | null
+          id?: string
+          mentioned_budget?: number | null
+          mentioned_price_range?: Json | null
+          mentioned_products?: Json | null
+          mentioned_quantity?: number | null
+          mentioned_timeline?: string | null
+          mentioned_vendors?: Json | null
+          mentions_competition?: boolean | null
+          message_sequence?: number
+          message_text?: string
+          parent_message_id?: string | null
+          response_time_ms?: number | null
+          role?: string
+          sentiment?: string | null
+          sentiment_score?: number | null
+          shows_decision_authority?: boolean | null
+          shows_price_sensitivity?: boolean | null
+          shows_technical_expertise?: boolean | null
+          shows_urgency?: boolean | null
+          tokens_used?: number | null
+          user_id?: string
+          was_helpful?: boolean | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bobo_messages_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "bobo_conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bobo_messages_parent_message_id_fkey"
+            columns: ["parent_message_id"]
+            isOneToOne: false
+            referencedRelation: "bobo_messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bobo_product_interactions: {
+        Row: {
+          conversation_id: string
+          created_at: string | null
+          id: string
+          interaction_type: string
+          message_id: string | null
+          price_discussed: number | null
+          product_category: string | null
+          product_name: string
+          product_sku: string | null
+          product_vendor: string | null
+          quantity_discussed: number | null
+          user_id: string
+          was_added_to_quote: boolean | null
+          was_positive_sentiment: boolean | null
+        }
+        Insert: {
+          conversation_id: string
+          created_at?: string | null
+          id?: string
+          interaction_type: string
+          message_id?: string | null
+          price_discussed?: number | null
+          product_category?: string | null
+          product_name: string
+          product_sku?: string | null
+          product_vendor?: string | null
+          quantity_discussed?: number | null
+          user_id: string
+          was_added_to_quote?: boolean | null
+          was_positive_sentiment?: boolean | null
+        }
+        Update: {
+          conversation_id?: string
+          created_at?: string | null
+          id?: string
+          interaction_type?: string
+          message_id?: string | null
+          price_discussed?: number | null
+          product_category?: string | null
+          product_name?: string
+          product_sku?: string | null
+          product_vendor?: string | null
+          quantity_discussed?: number | null
+          user_id?: string
+          was_added_to_quote?: boolean | null
+          was_positive_sentiment?: boolean | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bobo_product_interactions_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "bobo_conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bobo_product_interactions_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "bobo_messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       business_cases: {
         Row: {
           annual_savings: number
@@ -140,6 +419,123 @@ export type Database = {
           },
         ]
       }
+      customer_intelligence_profiles: {
+        Row: {
+          average_conversation_quality: number | null
+          average_messages_per_conversation: number | null
+          average_quote_value: number | null
+          average_satisfaction_rating: number | null
+          average_time_to_decision_days: number | null
+          brand_preference_strength: number | null
+          competitor_comparison_frequency: number | null
+          competitors_mentioned: Json | null
+          conversion_rate: number | null
+          created_at: string | null
+          decision_speed_score: number | null
+          frequently_discussed_topics: Json | null
+          goals: Json | null
+          id: string
+          is_exploring_security_solutions: boolean | null
+          is_planning_cloud_migration: boolean | null
+          is_ready_for_laptop_refresh: boolean | null
+          is_ready_for_server_upgrade: boolean | null
+          last_conversation_at: string | null
+          most_active_day_of_week: string | null
+          most_active_time_of_day: string | null
+          pain_points: Json | null
+          preferred_price_tier: string | null
+          preferred_product_categories: Json | null
+          preferred_vendors: Json | null
+          price_sensitivity_score: number | null
+          profile_last_updated: string | null
+          shows_expansion_signals: boolean | null
+          technical_sophistication_score: number | null
+          total_conversations: number | null
+          total_messages: number | null
+          total_purchases: number | null
+          total_quotes_generated: number | null
+          total_revenue: number | null
+          typical_order_size_range: Json | null
+          user_id: string
+        }
+        Insert: {
+          average_conversation_quality?: number | null
+          average_messages_per_conversation?: number | null
+          average_quote_value?: number | null
+          average_satisfaction_rating?: number | null
+          average_time_to_decision_days?: number | null
+          brand_preference_strength?: number | null
+          competitor_comparison_frequency?: number | null
+          competitors_mentioned?: Json | null
+          conversion_rate?: number | null
+          created_at?: string | null
+          decision_speed_score?: number | null
+          frequently_discussed_topics?: Json | null
+          goals?: Json | null
+          id?: string
+          is_exploring_security_solutions?: boolean | null
+          is_planning_cloud_migration?: boolean | null
+          is_ready_for_laptop_refresh?: boolean | null
+          is_ready_for_server_upgrade?: boolean | null
+          last_conversation_at?: string | null
+          most_active_day_of_week?: string | null
+          most_active_time_of_day?: string | null
+          pain_points?: Json | null
+          preferred_price_tier?: string | null
+          preferred_product_categories?: Json | null
+          preferred_vendors?: Json | null
+          price_sensitivity_score?: number | null
+          profile_last_updated?: string | null
+          shows_expansion_signals?: boolean | null
+          technical_sophistication_score?: number | null
+          total_conversations?: number | null
+          total_messages?: number | null
+          total_purchases?: number | null
+          total_quotes_generated?: number | null
+          total_revenue?: number | null
+          typical_order_size_range?: Json | null
+          user_id: string
+        }
+        Update: {
+          average_conversation_quality?: number | null
+          average_messages_per_conversation?: number | null
+          average_quote_value?: number | null
+          average_satisfaction_rating?: number | null
+          average_time_to_decision_days?: number | null
+          brand_preference_strength?: number | null
+          competitor_comparison_frequency?: number | null
+          competitors_mentioned?: Json | null
+          conversion_rate?: number | null
+          created_at?: string | null
+          decision_speed_score?: number | null
+          frequently_discussed_topics?: Json | null
+          goals?: Json | null
+          id?: string
+          is_exploring_security_solutions?: boolean | null
+          is_planning_cloud_migration?: boolean | null
+          is_ready_for_laptop_refresh?: boolean | null
+          is_ready_for_server_upgrade?: boolean | null
+          last_conversation_at?: string | null
+          most_active_day_of_week?: string | null
+          most_active_time_of_day?: string | null
+          pain_points?: Json | null
+          preferred_price_tier?: string | null
+          preferred_product_categories?: Json | null
+          preferred_vendors?: Json | null
+          price_sensitivity_score?: number | null
+          profile_last_updated?: string | null
+          shows_expansion_signals?: boolean | null
+          technical_sophistication_score?: number | null
+          total_conversations?: number | null
+          total_messages?: number | null
+          total_purchases?: number | null
+          total_quotes_generated?: number | null
+          total_revenue?: number | null
+          typical_order_size_range?: Json | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       deal_registrations: {
         Row: {
           approval_date: string | null
@@ -223,6 +619,74 @@ export type Database = {
             columns: ["quote_id"]
             isOneToOne: false
             referencedRelation: "quotes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      marketing_opportunity_signals: {
+        Row: {
+          campaign_created: boolean | null
+          conversation_id: string | null
+          created_at: string | null
+          email_sent: boolean | null
+          estimated_timeline: string | null
+          expires_at: string | null
+          extracted_data: Json | null
+          follow_up_scheduled: boolean | null
+          id: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          signal_description: string | null
+          signal_status: string | null
+          signal_strength: number | null
+          signal_type: string
+          urgency_level: string | null
+          user_id: string
+        }
+        Insert: {
+          campaign_created?: boolean | null
+          conversation_id?: string | null
+          created_at?: string | null
+          email_sent?: boolean | null
+          estimated_timeline?: string | null
+          expires_at?: string | null
+          extracted_data?: Json | null
+          follow_up_scheduled?: boolean | null
+          id?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          signal_description?: string | null
+          signal_status?: string | null
+          signal_strength?: number | null
+          signal_type: string
+          urgency_level?: string | null
+          user_id: string
+        }
+        Update: {
+          campaign_created?: boolean | null
+          conversation_id?: string | null
+          created_at?: string | null
+          email_sent?: boolean | null
+          estimated_timeline?: string | null
+          expires_at?: string | null
+          extracted_data?: Json | null
+          follow_up_scheduled?: boolean | null
+          id?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          signal_description?: string | null
+          signal_status?: string | null
+          signal_strength?: number | null
+          signal_type?: string
+          urgency_level?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "marketing_opportunity_signals_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "bobo_conversations"
             referencedColumns: ["id"]
           },
         ]
@@ -760,15 +1224,42 @@ export type Database = {
         }
         Relationships: []
       }
+      user_roles: {
+        Row: {
+          created_at: string | null
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin" | "moderator" | "user"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -895,6 +1386,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin", "moderator", "user"],
+    },
   },
 } as const

@@ -248,8 +248,15 @@ function checkDealStatus(dealId: string) {
   }
 }
 
+interface POItem {
+  sku?: string;
+  name?: string;
+  quantity?: number;
+  price?: number;
+}
+
 // Simulate PO submission to Arrow
-function submitPurchaseOrder(poNumber: string, items: any[]) {
+function submitPurchaseOrder(poNumber: string, items: POItem[]) {
   const arrowOrderId = `ARW-ORD-${Date.now()}-${Math.random().toString(36).substr(2, 6).toUpperCase()}`;
   const confirmationNumber = `CONF-${Math.random().toString(36).substr(2, 10).toUpperCase()}`;
   
@@ -395,11 +402,31 @@ Deno.serve(async (req) => {
   }
 });
 
+interface WorkflowStep {
+  step: number;
+  name: string;
+  status: "pending" | "running" | "completed" | "failed" | "warning" | "skipped";
+  message: string;
+  data?: Record<string, unknown>;
+}
+
+interface SupabaseClientType {
+  from: (table: string) => {
+    select: (columns?: string) => {
+      eq: (column: string, value: string) => {
+        single: () => Promise<{ data: unknown; error: Error | null }>;
+      };
+    };
+    insert: (data: unknown) => { select: () => { single: () => Promise<{ data: unknown; error: Error | null }> } };
+    update: (data: unknown) => { eq: (column: string, value: string) => Promise<{ error: Error | null }> };
+  };
+}
+
 // Execute complete procurement workflow
-async function executeProcurementWorkflow(supabase: any, userId: string, quoteId: string) {
+async function executeProcurementWorkflow(supabase: SupabaseClientType, userId: string, quoteId: string) {
   const workflow: {
     status: string;
-    steps: any[];
+    steps: WorkflowStep[];
     quoteId: string;
     startTime: string;
     endTime?: string;
@@ -472,7 +499,7 @@ async function executeProcurementWorkflow(supabase: any, userId: string, quoteId
       customerName: "Customer",
       opportunityValue: quote.total_amount,
       closeDate: quote.expires_at,
-      products: products.map((p: any) => ({
+      products: products.map((p: { sku?: string; name?: string; quantity?: number; price?: number }) => ({
         sku: p.sku || "UNKNOWN",
         name: p.name,
         quantity: p.quantity || 1,
@@ -631,7 +658,7 @@ async function executeProcurementWorkflow(supabase: any, userId: string, quoteId
   }
 }
 
-function determineVendor(products: any[]): string {
+function determineVendor(products: Array<{ vendor?: string; name?: string }>): string {
   for (const product of products) {
     if (product.vendor) return product.vendor;
     

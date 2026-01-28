@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { Json } from '@/integrations/supabase/types';
 
 export interface BoBoSystemMessage {
   role: 'system';
@@ -7,7 +8,7 @@ export interface BoBoSystemMessage {
   timestamp: string;
   metadata?: {
     type: string;
-    [key: string]: any;
+    [key: string]: string | number | boolean | undefined;
   };
 }
 
@@ -105,14 +106,14 @@ export function useBoBoNotifications() {
           return;
         }
 
-        const currentMessages = (conversation.messages as any[]) || [];
+        const currentMessages = (conversation.messages as BoBoSystemMessage[]) || [];
         const updatedMessages = [...currentMessages, message];
 
         // Update conversation with new message
         const { error: updateError } = await supabase
           .from('conversations')
           .update({
-            messages: updatedMessages as any,
+            messages: updatedMessages as unknown as Json,
             updated_at: new Date().toISOString(),
           })
           .eq('id', conversationId);

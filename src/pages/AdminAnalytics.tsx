@@ -32,6 +32,16 @@ import {
   Brain,
 } from "lucide-react";
 
+interface MarketingSignal {
+  id: string;
+  signal_type: string;
+  signal_description: string | null;
+  urgency_level: string | null;
+  signal_strength: number | null;
+  created_at: string | null;
+  user_id: string;
+}
+
 interface Analytics {
   totalConversations: number;
   totalMessages: number;
@@ -40,7 +50,7 @@ interface Analytics {
   topProducts: { name: string; count: number }[];
   topVendors: { name: string; count: number }[];
   customerSegments: { name: string; value: number }[];
-  marketingSignals: any[];
+  marketingSignals: MarketingSignal[];
   intentBreakdown: { name: string; value: number }[];
   sentimentBreakdown: { name: string; value: number }[];
   conversationsByDay: { date: string; count: number }[];

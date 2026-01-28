@@ -26,6 +26,7 @@ import { ProjectStatusBadge, ProjectStatus, projectStatusConfig } from "@/compon
 import { StageBadge } from "@/components/QuoteLifecycle";
 import { Project } from "@/components/ProjectCard";
 import { supabase } from "@/integrations/supabase/client";
+import { Json } from "@/integrations/supabase/types";
 import { toast } from "sonner";
 import { QuoteDetailModal } from "@/components/QuoteDetailModal";
 import { BusinessCaseDetailModal } from "@/components/BusinessCaseDetailModal";
@@ -56,10 +57,18 @@ interface Conversation {
   messages: unknown;
 }
 
+interface QuoteProduct {
+  name?: string;
+  price?: number;
+  msrp?: number;
+  tier?: string;
+  specifications?: Record<string, string>;
+}
+
 interface ProjectQuote {
   id: string;
   quote_number: string;
-  products: any;
+  products: QuoteProduct[] | null;
   total_amount: number;
   stage: QuoteStage;
   expires_at: string;
@@ -139,8 +148,13 @@ export const ProjectDetailModal = ({
 
   // Get selected quotes for comparison
   const selectedQuotesForComparison = useMemo(() => {
-    return quotes.filter(q => selectedQuoteIds.includes(q.id));
-  }, [quotes, selectedQuoteIds]) as any[];
+    return quotes.filter(q => selectedQuoteIds.includes(q.id)).map(q => ({
+      ...q,
+      products: q.products || [],
+      is_renewal: q.is_renewal ?? false,
+      budget_cycle: q.budget_cycle ?? null,
+    }));
+  }, [quotes, selectedQuoteIds]);
 
   useEffect(() => {
     if (project && open) {
@@ -178,7 +192,7 @@ export const ProjectDetailModal = ({
       setConversations((conversationsResult.data || []) as Conversation[]);
       setQuotes((quotesResult.data || []) as unknown as ProjectQuote[]);
       setBusinessCases((businessCasesResult.data || []) as BusinessCase[]);
-    } catch (error: any) {
+    } catch (error) {
       console.error("Error fetching project data:", error);
       toast.error("Failed to load project details");
     } finally {
@@ -202,7 +216,7 @@ export const ProjectDetailModal = ({
         .from("projects")
         .update({
           status: newStatus,
-          status_history: [...currentHistory, statusHistoryEntry] as any,
+          status_history: [...currentHistory, statusHistoryEntry] as unknown as Json,
         })
         .eq("id", project.id);
 
@@ -210,7 +224,7 @@ export const ProjectDetailModal = ({
 
       toast.success(`Project status updated to ${projectStatusConfig[newStatus].label}`);
       onProjectUpdated();
-    } catch (error: any) {
+    } catch (error) {
       console.error("Error updating status:", error);
       toast.error("Failed to update status");
     } finally {
@@ -279,9 +293,9 @@ export const ProjectDetailModal = ({
 
       toast.success(`PO ${poNumber} submitted successfully!`);
       fetchProjectData();
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error submitting PO:', error);
-      toast.error(error.message || "Failed to submit PO");
+      toast.error(error instanceof Error ? error.message : "Failed to submit PO");
     } finally {
       setSubmittingPOId(null);
     }
@@ -304,7 +318,7 @@ export const ProjectDetailModal = ({
         .from('quotes')
         .update({
           stage: newStage,
-          stage_history: updatedHistory as any,
+          stage_history: updatedHistory as unknown as Json,
         })
         .eq('id', quoteId);
 
@@ -312,7 +326,7 @@ export const ProjectDetailModal = ({
 
       toast.success(`Quote stage updated to ${newStage}`);
       fetchProjectData();
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error updating quote stage:', error);
       toast.error("Failed to update quote stage");
     }
@@ -618,8 +632,8 @@ export const ProjectDetailModal = ({
                     ) : (
                       <div className="grid gap-2">
                         {quotes.map((quote) => {
-                          const products = quote.products as any[];
-                          const productName = products?.[0]?.name || "Quote";
+                          const products = quote.products || [];
+                          const productName = products[0]?.name || "Quote";
                           const expirationDays = getExpirationDays(quote.expires_at);
                           const isSubmitting = submittingPOId === quote.id;
                           const isProcured = quote.stage === 'procure';
@@ -663,7 +677,7 @@ export const ProjectDetailModal = ({
                                     </div>
                                   </div>
                                   <div className="flex items-center gap-2 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
-                                    <StageBadge stage={quote.stage as any} size="sm" />
+                                    <StageBadge stage={quote.stage} size="sm" />
                                     <Button variant="ghost" size="sm" className="gap-1 text-xs">
                                       View Quote
                                       <ChevronRight className="h-4 w-4" />
@@ -776,7 +790,18 @@ export const ProjectDetailModal = ({
 
       {/* Quote Detail Modal */}
       <QuoteDetailModal
-        quote={selectedQuote as any}
+        quote={selectedQuote ? {
+          ...selectedQuote,
+          products: (selectedQuote.products || []).map(p => ({
+            name: p.name || '',
+            price: p.price || 0,
+            msrp: p.msrp || 0,
+            tier: p.tier || 'standard',
+            specifications: p.specifications,
+          })),
+          is_renewal: selectedQuote.is_renewal ?? false,
+          budget_cycle: selectedQuote.budget_cycle ?? null,
+        } : null}
         open={quoteDetailOpen}
         onClose={() => {
           setQuoteDetailOpen(false);

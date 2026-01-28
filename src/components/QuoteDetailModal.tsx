@@ -195,12 +195,13 @@ export const QuoteDetailModal = ({
         throw new Error(result.error || "Workflow failed");
       }
 
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error submitting PO:', error);
-      setWorkflowResult(prev => prev ? { ...prev, status: "failed", error: error.message } : null);
+      const errorMessage = error instanceof Error ? error.message : "Failed to submit PO. Please try again.";
+      setWorkflowResult(prev => prev ? { ...prev, status: "failed", error: errorMessage } : null);
       toast({
         title: "Submission Failed",
-        description: error.message || "Failed to submit PO. Please try again.",
+        description: errorMessage,
         variant: "destructive",
       });
     } finally {

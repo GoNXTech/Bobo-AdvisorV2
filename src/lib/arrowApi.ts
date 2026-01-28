@@ -42,7 +42,7 @@ export interface WorkflowStep {
   name: string;
   status: "pending" | "running" | "completed" | "failed" | "warning" | "skipped";
   message: string;
-  data?: any;
+  data?: Record<string, unknown>;
 }
 
 export interface WorkflowResult {

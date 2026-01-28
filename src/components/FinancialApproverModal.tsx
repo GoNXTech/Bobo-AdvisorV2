@@ -6,11 +6,19 @@ import { Label } from "@/components/ui/label";
 import { Mail, Plus, Check, User, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { Json } from "@/integrations/supabase/types";
 
 interface Approver {
   name: string;
   email: string;
   title: string;
+}
+
+interface QuoteProduct {
+  name?: string;
+  price?: number;
+  msrp?: number;
+  tier?: string;
 }
 
 interface FinancialApproverModalProps {
@@ -20,7 +28,7 @@ interface FinancialApproverModalProps {
     id: string;
     quote_number: string;
     total_amount: number;
-    products: any[];
+    products: QuoteProduct[];
   };
   onSuccess: () => void;
 }
@@ -75,7 +83,7 @@ export const FinancialApproverModal = ({
 
     await supabase
       .from("profiles")
-      .update({ financial_approvers: updatedApprovers as unknown as any })
+      .update({ financial_approvers: updatedApprovers as unknown as Json })
       .eq("id", user.id);
 
     setSavedApprovers(updatedApprovers);
@@ -132,7 +140,7 @@ export const FinancialApproverModal = ({
         actor_email: user.email || "unknown",
         actor_name: user.user_metadata?.full_name || null,
         notes: `Approval requested from ${approver.name || approver.email}`,
-        metadata: { approver } as any,
+        metadata: { approver } as unknown as Json,
       }]);
 
       // Call edge function to send email
@@ -160,11 +168,11 @@ export const FinancialApproverModal = ({
 
       onSuccess();
       onOpenChange(false);
-    } catch (error: any) {
+    } catch (error) {
       console.error("Error sending approval request:", error);
       toast({
         title: "Error",
-        description: error.message || "Failed to send approval request",
+        description: error instanceof Error ? error.message : "Failed to send approval request",
         variant: "destructive",
       });
     } finally {

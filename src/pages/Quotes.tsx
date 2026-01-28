@@ -118,9 +118,9 @@ const Quotes = () => {
       });
     } else {
       // Map project name from joined table
-      const quotesData = (data || []).map((q: any) => ({
+      const quotesData = (data || []).map((q) => ({
         ...q,
-        project_name: q.projects?.name || null,
+        project_name: (q as { projects?: { name?: string } }).projects?.name || null,
       })) as Quote[];
       setQuotes(quotesData);
       // Check for expired quotes on load

@@ -125,9 +125,9 @@ export const CreateProjectModal = ({
       onProjectCreated();
       resetForm();
       onOpenChange(false);
-    } catch (error: any) {
+    } catch (error) {
       console.error("Error creating project:", error);
-      toast.error(error.message || "Failed to create project");
+      toast.error(error instanceof Error ? error.message : "Failed to create project");
     } finally {
       setIsSubmitting(false);
     }

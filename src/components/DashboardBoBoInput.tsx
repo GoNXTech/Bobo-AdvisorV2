@@ -25,17 +25,31 @@ interface Message {
   businessCaseId?: string;
 }
 
+interface QuoteProduct {
+  name?: string;
+  price?: number;
+  msrp?: number;
+  tier?: string;
+  specifications?: Record<string, string>;
+}
+
+interface StageHistoryEntry {
+  stage: string;
+  changed_at: string;
+  note?: string;
+}
+
 interface ProjectQuote {
   id: string;
   quote_number: string;
-  products: any;
+  products: QuoteProduct[] | null;
   total_amount: number;
   stage: string;
   expires_at: string;
   created_at: string;
   status: string;
   notes: string | null;
-  stage_history: any[];
+  stage_history: StageHistoryEntry[];
   is_renewal?: boolean;
   budget_cycle?: string | null;
   project_id?: string | null;
@@ -252,11 +266,11 @@ export const DashboardBoBoInput = () => {
         await createOrUpdateConversation(projectId, finalMessages);
       }
 
-    } catch (error: any) {
+    } catch (error) {
       console.error("Error getting BoBo response:", error);
       toast({
         title: "Error",
-        description: error.message || "Failed to get response from BoBo. Please try again.",
+        description: error instanceof Error ? error.message : "Failed to get response from BoBo. Please try again.",
         variant: "destructive",
       });
     } finally {
@@ -364,11 +378,11 @@ export const DashboardBoBoInput = () => {
         description: `Successfully created ${createdQuotes.length} separate quote${createdQuotes.length > 1 ? 's' : ''}`,
       });
 
-    } catch (error: any) {
+    } catch (error) {
       console.error("Error generating quote:", error);
       toast({
         title: "Error",
-        description: error.message || "Failed to generate quote.",
+        description: error instanceof Error ? error.message : "Failed to generate quote.",
         variant: "destructive",
       });
     } finally {
@@ -433,11 +447,11 @@ export const DashboardBoBoInput = () => {
         description: "Business case created successfully",
       });
 
-    } catch (error: any) {
+    } catch (error) {
       console.error("Error generating business case:", error);
       toast({
         title: "Error",
-        description: error.message || "Failed to generate business case.",
+        description: error instanceof Error ? error.message : "Failed to generate business case.",
         variant: "destructive",
       });
     } finally {
@@ -464,8 +478,11 @@ export const DashboardBoBoInput = () => {
   // Format quotes for comparison modal
   const quotesForComparison = projectQuotes.map(q => ({
     ...q,
+    products: q.products || [],
     stage_history: q.stage_history || [],
-    project_name: currentProjectName
+    project_name: currentProjectName,
+    is_renewal: q.is_renewal ?? false,
+    budget_cycle: q.budget_cycle ?? null,
   }));
 
   return (
@@ -606,7 +623,7 @@ export const DashboardBoBoInput = () => {
       {/* Quote Comparison Modal */}
       {showComparisonModal && projectQuotes.length >= 2 && (
         <QuoteComparisonModal
-          quotes={quotesForComparison.slice(0, 2) as any}
+          quotes={quotesForComparison.slice(0, 2)}
           open={showComparisonModal}
           onClose={() => setShowComparisonModal(false)}
         />

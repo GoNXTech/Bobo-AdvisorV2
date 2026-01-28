@@ -6,8 +6,15 @@ import { Card, CardContent } from "@/components/ui/card";
 import { FileText, Calculator, FolderKanban, MessageSquare } from "lucide-react";
 import { DashboardBoBoInput } from "@/components/DashboardBoBoInput";
 
+interface Profile {
+  id: string;
+  full_name: string;
+  company_name: string;
+  email: string;
+}
+
 const Dashboard = () => {
-  const [profile, setProfile] = useState<any>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
   const [quoteCount, setQuoteCount] = useState(0);
   const [businessCaseCount, setBusinessCaseCount] = useState(0);
   const [projectCount, setProjectCount] = useState(0);

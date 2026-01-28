@@ -2,6 +2,16 @@ import { useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 
+interface DealRegistration {
+  id: string;
+  deal_number: string;
+  vendor: string;
+  status: string;
+  protected_margin: number | null;
+  rejection_reason: string | null;
+  rebate_percentage: number | null;
+}
+
 export interface DealNotification {
   id: string;
   type: 'deal_approved' | 'deal_rejected';
@@ -101,8 +111,8 @@ export function useDealRegistrationNotifications({
             filter: `user_id=eq.${session.user.id}`,
           },
           (payload) => {
-            const deal = payload.new as any;
-            const oldDeal = payload.old as any;
+            const deal = payload.new as DealRegistration;
+            const oldDeal = payload.old as DealRegistration;
             
             // Only notify on status change to approved or rejected
             if (deal.status !== oldDeal.status) {

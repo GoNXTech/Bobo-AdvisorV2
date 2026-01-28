@@ -204,15 +204,32 @@ Respond with ONLY valid JSON (no markdown, no code blocks):
   }
 });
 
+interface MarketingSignal {
+  user_id: string;
+  conversation_id: string;
+  signal_type: string;
+  signal_strength: number;
+  signal_description: string;
+  urgency_level: string;
+  estimated_timeline: string;
+  extracted_data?: Record<string, unknown>;
+}
+
+interface SupabaseClient {
+  from: (table: string) => {
+    insert: (data: MarketingSignal[]) => Promise<{ error: Error | null }>;
+  };
+}
+
 async function detectMarketingSignals(
-  supabase: any,
+  supabase: SupabaseClient,
   analysis: AnalysisResult,
   messageText: string,
   userId: string,
   conversationId: string
 ) {
   const text = messageText.toLowerCase();
-  const signals: any[] = [];
+  const signals: MarketingSignal[] = [];
 
   // Laptop refresh signals
   if (

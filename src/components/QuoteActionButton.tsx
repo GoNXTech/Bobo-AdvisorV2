@@ -17,13 +17,20 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { arrowApi } from "@/lib/arrowApi";
 
+interface QuoteProduct {
+  name?: string;
+  price?: number;
+  msrp?: number;
+  tier?: string;
+}
+
 interface QuoteActionButtonProps {
   quote: {
     id: string;
     quote_number: string;
     total_amount: number;
     stage: QuoteStage;
-    products: any[];
+    products: QuoteProduct[];
     financial_approver_name?: string | null;
     financial_approver_email?: string | null;
     approval_requested_at?: string | null;
@@ -89,7 +96,7 @@ export const QuoteActionButton = ({
           title: "Deal Registration Submitted",
           description: `Status: ${dealResult.status || "Pending"}`,
         });
-      } catch (dealError: any) {
+      } catch (dealError) {
         console.error("Deal registration error:", dealError);
         // Continue even if deal reg fails
       }
@@ -111,11 +118,11 @@ export const QuoteActionButton = ({
       });
 
       onRefresh?.();
-    } catch (error: any) {
+    } catch (error) {
       console.error("Error evaluating quote:", error);
       toast({
         title: "Error",
-        description: error.message || "Failed to evaluate quote",
+        description: error instanceof Error ? error.message : "Failed to evaluate quote",
         variant: "destructive",
       });
     } finally {
@@ -149,10 +156,10 @@ Approval Date: ${quote.approved_at ? new Date(quote.approved_at).toLocaleDateStr
 
 LINE ITEMS:
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-${quote.products.map((p: any, i: number) => `
+${quote.products.map((p, i: number) => `
 ${i + 1}. ${p.name}
-   SKU: ${p.sku || "N/A"}
-   Quantity: ${p.quantity || 1}
+   SKU: ${"sku" in p ? (p as { sku?: string }).sku : "N/A"}
+   Quantity: ${"quantity" in p ? (p as { quantity?: number }).quantity : 1}
    Unit Price: $${p.price?.toLocaleString() || "N/A"}
 `).join("\n")}
 
@@ -170,11 +177,11 @@ Best regards`);
         title: "PO Email Generated",
         description: "Opening your email client with PO details",
       });
-    } catch (error: any) {
+    } catch (error) {
       console.error("Error generating PO email:", error);
       toast({
         title: "Error",
-        description: error.message || "Failed to generate PO email",
+        description: error instanceof Error ? error.message : "Failed to generate PO email",
         variant: "destructive",
       });
     } finally {

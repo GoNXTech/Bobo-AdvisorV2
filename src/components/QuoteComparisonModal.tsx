@@ -159,11 +159,11 @@ export const QuoteComparisonModal = ({
       });
 
       onClose();
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error submitting PO:', error);
       toast({
         title: "Submission Failed",
-        description: error.message || "Failed to submit PO.",
+        description: error instanceof Error ? error.message : "Failed to submit PO.",
         variant: "destructive",
       });
     } finally {

@@ -140,7 +140,7 @@ serve(async (req) => {
       headers: { ...corsHeaders, "Content-Type": "text/html" },
     });
 
-  } catch (error: any) {
+  } catch (error) {
     console.error("[HANDLE-APPROVAL] Error:", error);
     return new Response(generateErrorHtml("An error occurred processing your request"), {
       status: 500,

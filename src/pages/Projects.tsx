@@ -164,7 +164,7 @@ const Projects = () => {
       );
 
       setProjects(projectsWithCounts);
-    } catch (error: any) {
+    } catch (error) {
       console.error("Error fetching projects:", error);
       toast.error("Failed to load projects");
     } finally {
@@ -194,7 +194,7 @@ const Projects = () => {
 
       toast.success("Project deleted");
       setProjects(projects.filter((p) => p.id !== projectId));
-    } catch (error: any) {
+    } catch (error) {
       console.error("Error deleting project:", error);
       toast.error("Failed to delete project");
     }

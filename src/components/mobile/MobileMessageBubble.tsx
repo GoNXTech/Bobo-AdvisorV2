@@ -6,7 +6,7 @@ interface Message {
   content: string;
   metadata?: {
     type?: string;
-    [key: string]: any;
+    [key: string]: string | number | boolean | undefined;
   };
 }
 

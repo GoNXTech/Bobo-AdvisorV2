@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useEffect, useCallback, useRef, Re
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useLocation } from 'react-router-dom';
+import { Json } from '@/integrations/supabase/types';
 
 export type PageContext = 'dashboard' | 'quotes' | 'business_cases' | 'projects' | 'chat_history' | 'marketplace';
 
@@ -13,7 +14,7 @@ export interface BoBoMessage {
   created_at: string;
   metadata?: {
     type?: string;
-    [key: string]: any;
+    [key: string]: string | number | boolean | undefined;
   };
 }
 
@@ -219,8 +220,8 @@ export function BoBoProvider({ children }: { children: ReactNode }) {
             filter: `user_id=eq.${session.user.id}`,
           },
           (payload) => {
-            const deal = payload.new as any;
-            const oldDeal = payload.old as any;
+            const deal = payload.new as { status: string; quote_id?: string };
+            const oldDeal = payload.old as { status: string };
             
             // Only notify on status change
             if (deal.status !== oldDeal.status && deal.status === 'approved') {
@@ -336,7 +337,7 @@ export function BoBoProvider({ children }: { children: ReactNode }) {
         await supabase
           .from('conversations')
           .update({
-            messages: messages as unknown as any,
+            messages: messages as unknown as Json,
             updated_at: new Date().toISOString(),
           })
           .eq('id', conversationId);
@@ -345,7 +346,7 @@ export function BoBoProvider({ children }: { children: ReactNode }) {
           .from('conversations')
           .insert({
             user_id: session.user.id,
-            messages: messages as unknown as any,
+            messages: messages as unknown as Json,
           })
           .select('id')
           .single();

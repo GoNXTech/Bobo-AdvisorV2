@@ -7,9 +7,26 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Search, Laptop, Server, Shield, Cloud } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Json } from "@/integrations/supabase/types";
+
+interface Product {
+  id: string;
+  name: string;
+  brand: string;
+  category: string;
+  description: string | null;
+  msrp: number;
+  suggested_price: number;
+  distributor_cost: number;
+  nxt_margin: number;
+  sku: string;
+  in_stock: boolean | null;
+  specifications: Json | null;
+  image_url: string | null;
+}
 
 const Marketplace = () => {
-  const [products, setProducts] = useState<any[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const navigate = useNavigate();

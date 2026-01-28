@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { Json } from "@/integrations/supabase/types";
 
 // Generate unique session ID
 export function generateSessionId(): string {
@@ -81,7 +82,7 @@ export async function trackMessage(
       .eq("id", conversationId)
       .single();
 
-    const updateData: Record<string, any> = {
+    const updateData: Record<string, string | number> = {
       total_messages: messageSequence,
       last_message_at: new Date().toISOString(),
     };
@@ -115,7 +116,7 @@ export async function updateConversationOutcome(
   outcome: "quote_generated" | "products_recommended" | "question_answered" | "no_resolution" | "abandoned" | "converted_to_purchase",
   relatedIds?: { quoteId?: string; businessCaseId?: string }
 ) {
-  const updateData: Record<string, any> = {
+  const updateData: Record<string, string> = {
     outcome,
     ended_at: new Date().toISOString(),
   };
@@ -200,7 +201,7 @@ export async function createMarketingSignal(
   signalDescription: string,
   urgencyLevel: "low" | "medium" | "high" | "critical",
   estimatedTimeline: string,
-  extractedData?: Record<string, any>
+  extractedData?: Json
 ) {
   try {
     await supabase.from("marketing_opportunity_signals").insert({

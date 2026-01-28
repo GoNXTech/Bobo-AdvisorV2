@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { Json } from "@/integrations/supabase/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -314,7 +315,7 @@ export const BoBoChat = ({ onClose, initialConversationId }: BoBoChatProps) => {
         await supabase
           .from("conversations")
           .update({
-            messages: messages as unknown as any,
+            messages: messages as unknown as Json,
             updated_at: new Date().toISOString(),
           })
           .eq("id", currentConversationId);
@@ -323,7 +324,7 @@ export const BoBoChat = ({ onClose, initialConversationId }: BoBoChatProps) => {
           .from("conversations")
           .insert({
             user_id: session.user.id,
-            messages: messages as unknown as any,
+            messages: messages as unknown as Json,
           })
           .select()
           .single();
@@ -349,7 +350,7 @@ export const BoBoChat = ({ onClose, initialConversationId }: BoBoChatProps) => {
       .from("conversations")
       .insert({
         user_id: session.user.id,
-        messages: messagesSnapshot as unknown as any,
+        messages: messagesSnapshot as unknown as Json,
       })
       .select("id")
       .single();
@@ -434,7 +435,7 @@ export const BoBoChat = ({ onClose, initialConversationId }: BoBoChatProps) => {
 
       const totalValue = quotesToLink.reduce((sum, q) => sum + (q.total_amount || 0), 0);
       const quoteNames = quotesToLink.map((q) => {
-        const products = q.products as any[];
+        const products = q.products as Array<{ name?: string }>;
         return products?.[0]?.name || q.quote_number;
       });
 
@@ -508,7 +509,7 @@ export const BoBoChat = ({ onClose, initialConversationId }: BoBoChatProps) => {
         const stats = await fetchProjectStats(currentProject.id);
         setCurrentProjectStats(stats);
       }
-    } catch (error: any) {
+    } catch (error) {
       console.error("Chat error:", error);
       toast({
         title: "Error",
@@ -744,7 +745,7 @@ export const BoBoChat = ({ onClose, initialConversationId }: BoBoChatProps) => {
         const stats = await fetchProjectStats(currentProject.id);
         setCurrentProjectStats(stats);
       }
-    } catch (error: any) {
+    } catch (error) {
       console.error("Save quote error:", error);
       toast({
         title: "Error",

@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { Send, Sparkles, X, Minimize2, MessageSquare, Trash2 } from 'lucide-react';
 import { useBoBoContext, PageContext } from '@/contexts/BoBoContext';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -30,7 +30,7 @@ export function PersistentBoBo() {
 
   const [inputMessage, setInputMessage] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const isMobile = useIsMobile();
 
   // Scroll to bottom when messages change
@@ -42,10 +42,20 @@ export function PersistentBoBo() {
 
   // Focus input when expanded
   useEffect(() => {
-    if (isExpanded && inputRef.current) {
-      setTimeout(() => inputRef.current?.focus(), 100);
+    if (isExpanded && textareaRef.current) {
+      setTimeout(() => textareaRef.current?.focus(), 100);
     }
   }, [isExpanded]);
+
+  // Auto-resize textarea
+  useEffect(() => {
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto';
+      const maxHeight = 120;
+      const newHeight = Math.min(textareaRef.current.scrollHeight, maxHeight);
+      textareaRef.current.style.height = `${newHeight}px`;
+    }
+  }, [inputMessage]);
 
   const handleSend = async () => {
     if (!inputMessage.trim() || isLoading) return;
@@ -54,8 +64,14 @@ export function PersistentBoBo() {
     await sendMessage(message);
   };
 
-  const handleKeyPress = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    // Ctrl+Enter, Cmd+Enter, or Shift+Enter → Add new line
+    if ((e.ctrlKey || e.metaKey || e.shiftKey) && e.key === 'Enter') {
+      return;
+    }
+    
+    // Enter alone → Send message
+    if (e.key === 'Enter') {
       e.preventDefault();
       handleSend();
     }
@@ -124,21 +140,22 @@ export function PersistentBoBo() {
 
         {/* Input */}
         <div className="p-4 border-t border-border bg-background safe-area-bottom">
-          <div className="flex gap-2">
-            <Input
-              ref={inputRef}
+          <div className="flex gap-2 items-end">
+            <Textarea
+              ref={textareaRef}
               value={inputMessage}
               onChange={(e) => setInputMessage(e.target.value)}
-              onKeyPress={handleKeyPress}
+              onKeyDown={handleKeyDown}
               placeholder={`Ask about ${contextLabels[currentContext].toLowerCase()}...`}
               disabled={isLoading}
-              className="flex-1"
+              className="flex-1 min-h-[40px] max-h-[120px] resize-none py-2"
+              rows={1}
             />
             <Button
               onClick={handleSend}
               disabled={isLoading || !inputMessage.trim()}
               size="icon"
-              className="flex-shrink-0"
+              className="flex-shrink-0 h-10 w-10"
             >
               <Send className="w-4 h-4" />
             </Button>
@@ -202,15 +219,16 @@ export function PersistentBoBo() {
 
       {/* Input */}
       <div className="p-3 border-t border-border bg-background">
-        <div className="flex gap-2">
-          <Input
-            ref={inputRef}
+        <div className="flex gap-2 items-end">
+          <Textarea
+            ref={textareaRef}
             value={inputMessage}
             onChange={(e) => setInputMessage(e.target.value)}
-            onKeyPress={handleKeyPress}
+            onKeyDown={handleKeyDown}
             placeholder={`Ask about ${contextLabels[currentContext].toLowerCase()}...`}
             disabled={isLoading}
-            className="flex-1 text-sm"
+            className="flex-1 text-sm min-h-[36px] max-h-[120px] resize-none py-2"
+            rows={1}
           />
           <Button
             onClick={handleSend}

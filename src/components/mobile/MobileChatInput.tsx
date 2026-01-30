@@ -33,8 +33,15 @@ export const MobileChatInput = ({ onSend, disabled, placeholder = "Message BoBo.
     }
   };
 
-  const handleKeyPress = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter" && !e.shiftKey) {
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    // Ctrl+Enter, Cmd+Enter, or Shift+Enter → Add new line
+    if ((e.ctrlKey || e.metaKey || e.shiftKey) && e.key === 'Enter') {
+      // Let default behavior add new line
+      return;
+    }
+    
+    // Enter alone → Send message
+    if (e.key === 'Enter') {
       e.preventDefault();
       handleSend();
     }
@@ -47,7 +54,7 @@ export const MobileChatInput = ({ onSend, disabled, placeholder = "Message BoBo.
           ref={textareaRef}
           value={message}
           onChange={(e) => setMessage(e.target.value)}
-          onKeyDown={handleKeyPress}
+          onKeyDown={handleKeyDown}
           placeholder={placeholder}
           disabled={disabled}
           rows={1}

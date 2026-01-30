@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { Send, Sparkles, Loader2, User, FolderOpen, FileText, TrendingUp, CheckCircle2, ExternalLink, Scale, LayoutGrid } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -78,7 +78,7 @@ export const DashboardBoBoInput = () => {
   const [showQuoteCardsModal, setShowQuoteCardsModal] = useState(false);
   const [generatedQuoteIds, setGeneratedQuoteIds] = useState<string[]>([]);
   
-  const inputRef = useRef<HTMLInputElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -448,12 +448,29 @@ export const DashboardBoBoInput = () => {
   const handleQuickAction = (prompt: string) => {
     setInputMessage(prompt);
     setTimeout(() => {
-      inputRef.current?.focus();
+      textareaRef.current?.focus();
     }, 0);
   };
 
-  const handleKeyPress = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter" && !e.shiftKey) {
+  // Auto-resize textarea based on content
+  useEffect(() => {
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto';
+      const maxHeight = 200; // ~8 lines
+      const newHeight = Math.min(textareaRef.current.scrollHeight, maxHeight);
+      textareaRef.current.style.height = `${newHeight}px`;
+    }
+  }, [inputMessage]);
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    // Ctrl+Enter, Cmd+Enter, or Shift+Enter → Add new line
+    if ((e.ctrlKey || e.metaKey || e.shiftKey) && e.key === 'Enter') {
+      // Let default behavior add new line
+      return;
+    }
+    
+    // Enter alone → Send message
+    if (e.key === 'Enter') {
       e.preventDefault();
       handleSendMessage();
     }
@@ -544,20 +561,21 @@ export const DashboardBoBoInput = () => {
 
       {/* Input Area - Always visible */}
       <div className="p-4 border-t border-border bg-muted/30">
-        <div className="flex gap-3">
-          <Input
-            ref={inputRef}
+        <div className="flex gap-3 items-end">
+          <Textarea
+            ref={textareaRef}
             value={inputMessage}
             onChange={(e) => setInputMessage(e.target.value)}
-            onKeyPress={handleKeyPress}
+            onKeyDown={handleKeyDown}
             placeholder="Ask me anything... 'Show me laptop quotes' or 'Create a project'"
-            className="flex-1 h-12 text-base bg-background"
+            className="flex-1 min-h-[48px] max-h-[200px] text-base bg-background resize-none py-3"
             disabled={isLoading}
+            rows={1}
           />
           <Button
             onClick={handleSendMessage}
             disabled={!inputMessage.trim() || isLoading}
-            className="h-12 px-6 bg-secondary hover:bg-secondary/90 text-secondary-foreground"
+            className="h-12 px-6 bg-secondary hover:bg-secondary/90 text-secondary-foreground flex-shrink-0"
           >
             {isLoading ? (
               <Loader2 className="w-5 h-5 animate-spin" />

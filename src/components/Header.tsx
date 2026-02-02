@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffect, useState } from "react";
 import { User } from "@supabase/supabase-js";
-import { Bot, LogOut } from "lucide-react";
+import { Bot, LogOut, Library } from "lucide-react";
 
 export const Header = () => {
   const [user, setUser] = useState<User | null>(null);
@@ -54,6 +54,12 @@ export const Header = () => {
                 className="text-sm font-medium text-foreground hover:text-primary transition-colors"
               >
                 Marketplace
+              </Link>
+              <Link
+                to="/resources"
+                className="text-sm font-medium text-foreground hover:text-primary transition-colors"
+              >
+                Resources
               </Link>
               <Button
                 variant="ghost"

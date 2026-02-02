@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -15,9 +16,12 @@ import {
   TrendingUp,
   DollarSign,
   Clock,
+  Loader2,
+  Copy,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { ROISummaryCard } from "@/components/ROISummaryCard";
+import { generateBusinessCasePDF } from "@/lib/pdfGenerator";
 
 interface BusinessCase {
   id: string;
@@ -69,6 +73,7 @@ export const BusinessCaseDetailModal = ({
   onClose,
 }: BusinessCaseDetailModalProps) => {
   const { toast } = useToast();
+  const [isDownloading, setIsDownloading] = useState(false);
 
   if (!businessCase) return null;
 
@@ -89,17 +94,50 @@ export const BusinessCaseDetailModal = ({
   };
 
   const handleDownloadPDF = () => {
-    toast({
-      title: "Coming Soon",
-      description: "PDF download will be available shortly.",
-    });
+    setIsDownloading(true);
+    try {
+      generateBusinessCasePDF(businessCase);
+      toast({
+        title: "PDF Downloaded!",
+        description: "Check your downloads folder.",
+      });
+    } catch (error) {
+      toast({
+        title: "Download Failed",
+        description: "Failed to generate PDF",
+        variant: "destructive",
+      });
+    } finally {
+      setIsDownloading(false);
+    }
+  };
+
+  const handleCopyText = () => {
+    const sections = [
+      businessCase.executive_summary && `EXECUTIVE SUMMARY\n${businessCase.executive_summary}`,
+      businessCase.current_situation && `CURRENT SITUATION\n${businessCase.current_situation}`,
+      businessCase.proposed_solution && `PROPOSED SOLUTION\n${businessCase.proposed_solution}`,
+      businessCase.productivity_improvements && `BUSINESS BENEFITS\n${businessCase.productivity_improvements}`,
+      businessCase.risk_mitigation && `RISK MITIGATION\n${businessCase.risk_mitigation}`,
+      businessCase.competitive_advantage && `COMPETITIVE ADVANTAGE\n${businessCase.competitive_advantage}`,
+    ].filter(Boolean);
+
+    const fullText = `BUSINESS CASE: ${businessCase.project_name}\n\n${sections.join("\n\n")}`;
+    navigator.clipboard.writeText(fullText);
+    toast({ title: "Copied to clipboard!" });
   };
 
   const handleEmail = () => {
-    toast({
-      title: "Coming Soon",
-      description: "Email functionality will be available shortly.",
-    });
+    const subject = encodeURIComponent(`Business Case: ${businessCase.project_name}`);
+    const body = encodeURIComponent(
+      `Please review the attached business case for "${businessCase.project_name}".\n\n` +
+      `Key Metrics:\n` +
+      `• Total Investment: ${formatPrice(businessCase.total_investment)}\n` +
+      `• Annual Savings: ${formatPrice(businessCase.annual_savings)}\n` +
+      `• ROI: ${businessCase.roi_percentage.toFixed(1)}%\n\n` +
+      `Best regards`
+    );
+    window.open(`mailto:?subject=${subject}&body=${body}`);
   };
 
   const handleEdit = () => {
@@ -211,12 +249,25 @@ export const BusinessCaseDetailModal = ({
 
         {/* Action Buttons */}
         <div className="border-t p-4 flex flex-wrap gap-2 justify-end bg-muted/30">
+          <Button variant="outline" size="sm" onClick={handleCopyText}>
+            <Copy className="w-4 h-4 mr-2" />
+            Copy Text
+          </Button>
           <Button variant="outline" size="sm" onClick={handleEdit}>
             <Edit className="w-4 h-4 mr-2" />
             Edit
           </Button>
-          <Button variant="outline" size="sm" onClick={handleDownloadPDF}>
-            <Download className="w-4 h-4 mr-2" />
+          <Button 
+            variant="outline" 
+            size="sm" 
+            onClick={handleDownloadPDF}
+            disabled={isDownloading}
+          >
+            {isDownloading ? (
+              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+            ) : (
+              <Download className="w-4 h-4 mr-2" />
+            )}
             Download PDF
           </Button>
           <Button variant="outline" size="sm" onClick={handleEmail}>

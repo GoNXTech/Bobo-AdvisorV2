@@ -1188,6 +1188,62 @@ export type Database = {
           },
         ]
       }
+      resource_views: {
+        Row: {
+          completed_view: boolean | null
+          conversation_id: string | null
+          device_type: string | null
+          downloaded: boolean | null
+          id: string
+          pages_viewed: number | null
+          quote_id: string | null
+          resource_id: string | null
+          session_id: string | null
+          time_spent_seconds: number | null
+          user_id: string | null
+          viewed_at: string | null
+          viewed_from: string | null
+        }
+        Insert: {
+          completed_view?: boolean | null
+          conversation_id?: string | null
+          device_type?: string | null
+          downloaded?: boolean | null
+          id?: string
+          pages_viewed?: number | null
+          quote_id?: string | null
+          resource_id?: string | null
+          session_id?: string | null
+          time_spent_seconds?: number | null
+          user_id?: string | null
+          viewed_at?: string | null
+          viewed_from?: string | null
+        }
+        Update: {
+          completed_view?: boolean | null
+          conversation_id?: string | null
+          device_type?: string | null
+          downloaded?: boolean | null
+          id?: string
+          pages_viewed?: number | null
+          quote_id?: string | null
+          resource_id?: string | null
+          session_id?: string | null
+          time_spent_seconds?: number | null
+          user_id?: string | null
+          viewed_at?: string | null
+          viewed_from?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "resource_views_resource_id_fkey"
+            columns: ["resource_id"]
+            isOneToOne: false
+            referencedRelation: "vendor_resources"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_notifications: {
         Row: {
           created_at: string | null
@@ -1242,6 +1298,239 @@ export type Database = {
           id?: string
           role?: Database["public"]["Enums"]["app_role"]
           user_id?: string
+        }
+        Relationships: []
+      }
+      vendor_resources: {
+        Row: {
+          ai_keywords_extracted: boolean | null
+          ai_processed: boolean | null
+          ai_summary_generated: boolean | null
+          audience: string[] | null
+          created_at: string | null
+          description: string | null
+          display_order: number | null
+          download_count: number | null
+          external_url: string | null
+          file_size_bytes: number | null
+          file_type: string | null
+          file_url: string | null
+          id: string
+          industries: string[] | null
+          is_active: boolean | null
+          is_featured: boolean | null
+          is_public: boolean | null
+          key_points: string[] | null
+          keywords: string[] | null
+          language: string | null
+          last_viewed_at: string | null
+          page_count: number | null
+          product_categories: string[] | null
+          product_names: string[] | null
+          product_skus: string[] | null
+          publish_date: string | null
+          quality_rating: number | null
+          requires_partner_access: boolean | null
+          requires_registration: boolean | null
+          resource_name: string
+          resource_slug: string
+          resource_type: string
+          searchable_content: string | null
+          summary: string | null
+          thumbnail_url: string | null
+          title: string
+          topics: string[] | null
+          updated_at: string | null
+          uploaded_by: string | null
+          use_cases: string[] | null
+          vendor_id: string | null
+          version: string | null
+          view_count: number | null
+        }
+        Insert: {
+          ai_keywords_extracted?: boolean | null
+          ai_processed?: boolean | null
+          ai_summary_generated?: boolean | null
+          audience?: string[] | null
+          created_at?: string | null
+          description?: string | null
+          display_order?: number | null
+          download_count?: number | null
+          external_url?: string | null
+          file_size_bytes?: number | null
+          file_type?: string | null
+          file_url?: string | null
+          id?: string
+          industries?: string[] | null
+          is_active?: boolean | null
+          is_featured?: boolean | null
+          is_public?: boolean | null
+          key_points?: string[] | null
+          keywords?: string[] | null
+          language?: string | null
+          last_viewed_at?: string | null
+          page_count?: number | null
+          product_categories?: string[] | null
+          product_names?: string[] | null
+          product_skus?: string[] | null
+          publish_date?: string | null
+          quality_rating?: number | null
+          requires_partner_access?: boolean | null
+          requires_registration?: boolean | null
+          resource_name: string
+          resource_slug: string
+          resource_type: string
+          searchable_content?: string | null
+          summary?: string | null
+          thumbnail_url?: string | null
+          title: string
+          topics?: string[] | null
+          updated_at?: string | null
+          uploaded_by?: string | null
+          use_cases?: string[] | null
+          vendor_id?: string | null
+          version?: string | null
+          view_count?: number | null
+        }
+        Update: {
+          ai_keywords_extracted?: boolean | null
+          ai_processed?: boolean | null
+          ai_summary_generated?: boolean | null
+          audience?: string[] | null
+          created_at?: string | null
+          description?: string | null
+          display_order?: number | null
+          download_count?: number | null
+          external_url?: string | null
+          file_size_bytes?: number | null
+          file_type?: string | null
+          file_url?: string | null
+          id?: string
+          industries?: string[] | null
+          is_active?: boolean | null
+          is_featured?: boolean | null
+          is_public?: boolean | null
+          key_points?: string[] | null
+          keywords?: string[] | null
+          language?: string | null
+          last_viewed_at?: string | null
+          page_count?: number | null
+          product_categories?: string[] | null
+          product_names?: string[] | null
+          product_skus?: string[] | null
+          publish_date?: string | null
+          quality_rating?: number | null
+          requires_partner_access?: boolean | null
+          requires_registration?: boolean | null
+          resource_name?: string
+          resource_slug?: string
+          resource_type?: string
+          searchable_content?: string | null
+          summary?: string | null
+          thumbnail_url?: string | null
+          title?: string
+          topics?: string[] | null
+          updated_at?: string | null
+          uploaded_by?: string | null
+          use_cases?: string[] | null
+          vendor_id?: string | null
+          version?: string | null
+          view_count?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vendor_resources_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vendors: {
+        Row: {
+          account_manager_email: string | null
+          account_manager_name: string | null
+          created_at: string | null
+          deal_registration_available: boolean | null
+          default_margin: number | null
+          description: string | null
+          display_name: string
+          display_order: number | null
+          distributor_partners: string[] | null
+          featured: boolean | null
+          id: string
+          is_active: boolean | null
+          is_partner: boolean | null
+          logo_url: string | null
+          notes: string | null
+          partner_portal_url: string | null
+          partner_since: string | null
+          partner_tier: string | null
+          primary_category: string | null
+          support_url: string | null
+          tags: string[] | null
+          updated_at: string | null
+          vendor_name: string
+          vendor_slug: string
+          vendor_type: string[] | null
+          website_url: string | null
+        }
+        Insert: {
+          account_manager_email?: string | null
+          account_manager_name?: string | null
+          created_at?: string | null
+          deal_registration_available?: boolean | null
+          default_margin?: number | null
+          description?: string | null
+          display_name: string
+          display_order?: number | null
+          distributor_partners?: string[] | null
+          featured?: boolean | null
+          id?: string
+          is_active?: boolean | null
+          is_partner?: boolean | null
+          logo_url?: string | null
+          notes?: string | null
+          partner_portal_url?: string | null
+          partner_since?: string | null
+          partner_tier?: string | null
+          primary_category?: string | null
+          support_url?: string | null
+          tags?: string[] | null
+          updated_at?: string | null
+          vendor_name: string
+          vendor_slug: string
+          vendor_type?: string[] | null
+          website_url?: string | null
+        }
+        Update: {
+          account_manager_email?: string | null
+          account_manager_name?: string | null
+          created_at?: string | null
+          deal_registration_available?: boolean | null
+          default_margin?: number | null
+          description?: string | null
+          display_name?: string
+          display_order?: number | null
+          distributor_partners?: string[] | null
+          featured?: boolean | null
+          id?: string
+          is_active?: boolean | null
+          is_partner?: boolean | null
+          logo_url?: string | null
+          notes?: string | null
+          partner_portal_url?: string | null
+          partner_since?: string | null
+          partner_tier?: string | null
+          primary_category?: string | null
+          support_url?: string | null
+          tags?: string[] | null
+          updated_at?: string | null
+          vendor_name?: string
+          vendor_slug?: string
+          vendor_type?: string[] | null
+          website_url?: string | null
         }
         Relationships: []
       }

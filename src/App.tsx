@@ -15,6 +15,7 @@ import BusinessCases from "./pages/BusinessCases";
 import Projects from "./pages/Projects";
 import ChatHistory from "./pages/ChatHistory";
 import AdminAnalytics from "./pages/AdminAnalytics";
+import VendorResources from "./pages/VendorResources";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -38,6 +39,7 @@ const App = () => (
               <Route path="/projects" element={<Projects />} />
               <Route path="/chat-history" element={<ChatHistory />} />
               <Route path="/admin-analytics" element={<AdminAnalytics />} />
+              <Route path="/resources" element={<VendorResources />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </AppLayout>

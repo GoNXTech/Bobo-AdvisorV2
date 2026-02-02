@@ -2,12 +2,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
-  TrendingUp,
-  DollarSign,
-  Clock,
   Download,
   Mail,
   Edit,
@@ -16,8 +12,12 @@ import {
   AlertTriangle,
   Zap,
   Target,
+  TrendingUp,
+  DollarSign,
+  Clock,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { ROISummaryCard } from "@/components/ROISummaryCard";
 
 interface BusinessCase {
   id: string;
@@ -166,55 +166,13 @@ export const BusinessCaseDetailModal = ({
 
         <ScrollArea className="max-h-[calc(90vh-200px)]">
           <div className="p-6 space-y-6">
-            {/* Key Metrics */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <Card className="bg-emerald-500/5 border-emerald-500/20">
-                <CardContent className="p-4">
-                  <div className="flex items-center gap-2 text-emerald-600 mb-1">
-                    <TrendingUp className="w-4 h-4" />
-                    <span className="text-xs">ROI</span>
-                  </div>
-                  <p className="font-bold text-2xl text-emerald-600">
-                    {businessCase.roi_percentage.toFixed(0)}%
-                  </p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="p-4">
-                  <div className="flex items-center gap-2 text-muted-foreground mb-1">
-                    <DollarSign className="w-4 h-4" />
-                    <span className="text-xs">Investment</span>
-                  </div>
-                  <p className="font-bold text-xl">
-                    {formatPrice(businessCase.total_investment)}
-                  </p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="p-4">
-                  <div className="flex items-center gap-2 text-muted-foreground mb-1">
-                    <DollarSign className="w-4 h-4" />
-                    <span className="text-xs">Annual Savings</span>
-                  </div>
-                  <p className="font-bold text-xl text-emerald-600">
-                    {formatPrice(businessCase.annual_savings)}
-                  </p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="p-4">
-                  <div className="flex items-center gap-2 text-muted-foreground mb-1">
-                    <Clock className="w-4 h-4" />
-                    <span className="text-xs">Payback Period</span>
-                  </div>
-                  <p className="font-bold text-xl">
-                    {businessCase.payback_period
-                      ? `${businessCase.payback_period.toFixed(1)} mo`
-                      : "N/A"}
-                  </p>
-                </CardContent>
-              </Card>
-            </div>
+            {/* ROI Summary Card */}
+            <ROISummaryCard
+              totalInvestment={businessCase.total_investment}
+              annualSavings={businessCase.annual_savings}
+              showInsights={true}
+              showInterpretation={true}
+            />
 
             {/* Sections */}
             {sections.length > 0 ? (

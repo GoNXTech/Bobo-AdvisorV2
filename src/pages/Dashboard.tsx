@@ -76,8 +76,8 @@ const Dashboard = () => {
             <DashboardBoBoInput />
           </div>
 
-          {/* Dashboard Widgets - 3x2 Grid */}
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+          {/* Dashboard Widgets - 2x2 Grid (4 widgets ONLY) */}
+          <div className="grid grid-cols-2 gap-4">
             {/* Row 1 */}
             <Card
               className="border-none shadow-soft hover:shadow-medium transition-all cursor-pointer group"
@@ -113,6 +113,7 @@ const Dashboard = () => {
               </CardContent>
             </Card>
 
+            {/* Row 2 */}
             <Card
               className="border-none shadow-soft hover:shadow-medium transition-all cursor-pointer group"
               onClick={() => navigate("/business-cases")}
@@ -130,7 +131,6 @@ const Dashboard = () => {
               </CardContent>
             </Card>
 
-            {/* Row 2 */}
             <Card
               className="border-none shadow-soft hover:shadow-medium transition-all cursor-pointer group"
               onClick={() => navigate("/projects")}
@@ -147,24 +147,28 @@ const Dashboard = () => {
                 </div>
               </CardContent>
             </Card>
-
-            <Card
-              className="border-none shadow-soft hover:shadow-medium transition-all cursor-pointer group col-span-2"
-              onClick={() => navigate("/resources")}
-            >
-              <CardContent className="p-6 flex items-center gap-4">
-                <div className="w-12 h-12 bg-secondary/10 rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform flex-shrink-0">
-                  <Library className="w-6 h-6 text-secondary" />
-                </div>
-                <div>
-                  <h3 className="font-semibold text-foreground">Vendor Resources</h3>
-                  <p className="text-sm text-muted-foreground">
-                    Datasheets, whitepapers & technical guides
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
           </div>
+
+          {/* Vendor Resources - Separate Full-Width Section */}
+          <Card
+            className="border-none shadow-soft hover:shadow-medium transition-all cursor-pointer group bg-gradient-to-r from-sky-50 to-cyan-50 dark:from-sky-950/30 dark:to-cyan-950/30"
+            onClick={() => navigate("/resources")}
+          >
+            <CardContent className="p-6 flex items-center gap-4">
+              <div className="w-14 h-14 bg-white dark:bg-card rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform flex-shrink-0 border border-sky-200 dark:border-sky-800">
+                <Library className="w-7 h-7 text-sky-600 dark:text-sky-400" />
+              </div>
+              <div className="flex-1">
+                <h3 className="font-semibold text-sky-900 dark:text-sky-100">Vendor Resources</h3>
+                <p className="text-sm text-sky-700 dark:text-sky-300">
+                  Datasheets, whitepapers & technical guides
+                </p>
+              </div>
+              <span className="text-sm font-medium text-sky-600 dark:text-sky-400 group-hover:translate-x-1 transition-transform">
+                Browse Resources →
+              </span>
+            </CardContent>
+          </Card>
 
           {/* Value Score Section */}
           <Card className="border-none shadow-soft bg-gradient-card">

@@ -22,9 +22,12 @@ import {
   Download,
   Eye,
   Filter,
+  Plus,
+  Sparkles,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { BusinessCaseDetailModal } from "@/components/BusinessCaseDetailModal";
+import { CreateBusinessCaseModal } from "@/components/CreateBusinessCaseModal";
 import { BoBoSearchBar } from "@/components/BoBoSearchBar";
 
 interface BusinessCase {
@@ -73,6 +76,7 @@ const BusinessCases = () => {
   const [statusFilter, setStatusFilter] = useState("all");
   const [sortBy, setSortBy] = useState("date");
   const [selectedCase, setSelectedCase] = useState<BusinessCase | null>(null);
+  const [showCreateModal, setShowCreateModal] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -248,6 +252,14 @@ const BusinessCases = () => {
                 </p>
               </div>
             </div>
+            <Button
+              onClick={() => setShowCreateModal(true)}
+              className="bg-gradient-to-r from-primary to-purple-600 hover:from-primary/90 hover:to-purple-700"
+            >
+              <Plus className="w-4 h-4 mr-2" />
+              <Sparkles className="w-4 h-4 mr-1" />
+              Create with AI
+            </Button>
           </div>
 
           {/* BoBo Search Bar */}
@@ -410,6 +422,16 @@ const BusinessCases = () => {
         businessCase={selectedCase}
         open={!!selectedCase}
         onClose={() => setSelectedCase(null)}
+      />
+
+      {/* Create Modal */}
+      <CreateBusinessCaseModal
+        open={showCreateModal}
+        onClose={() => setShowCreateModal(false)}
+        onSuccess={() => {
+          setShowCreateModal(false);
+          fetchBusinessCases();
+        }}
       />
     </div>
   );

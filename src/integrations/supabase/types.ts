@@ -293,69 +293,203 @@ export type Database = {
           },
         ]
       }
+      business_case_versions: {
+        Row: {
+          annual_savings: number
+          business_case_id: string | null
+          change_summary: string | null
+          competitive_advantage: string | null
+          created_at: string | null
+          created_by: string | null
+          current_situation: string | null
+          executive_summary: string | null
+          expected_benefits: string | null
+          generated_document: Json | null
+          id: string
+          implementation_time: string | null
+          is_current: boolean | null
+          is_draft: boolean | null
+          payback_period_months: number | null
+          problem_statement: string | null
+          productivity_improvements: string | null
+          project_name: string
+          proposed_solution: string | null
+          risk_mitigation: string | null
+          risks: string | null
+          roi_percentage: number | null
+          save_type: string | null
+          target_audience: string | null
+          total_investment: number
+          urgency: string | null
+          user_id: string
+          version_label: string | null
+          version_number: number
+        }
+        Insert: {
+          annual_savings?: number
+          business_case_id?: string | null
+          change_summary?: string | null
+          competitive_advantage?: string | null
+          created_at?: string | null
+          created_by?: string | null
+          current_situation?: string | null
+          executive_summary?: string | null
+          expected_benefits?: string | null
+          generated_document?: Json | null
+          id?: string
+          implementation_time?: string | null
+          is_current?: boolean | null
+          is_draft?: boolean | null
+          payback_period_months?: number | null
+          problem_statement?: string | null
+          productivity_improvements?: string | null
+          project_name: string
+          proposed_solution?: string | null
+          risk_mitigation?: string | null
+          risks?: string | null
+          roi_percentage?: number | null
+          save_type?: string | null
+          target_audience?: string | null
+          total_investment?: number
+          urgency?: string | null
+          user_id: string
+          version_label?: string | null
+          version_number: number
+        }
+        Update: {
+          annual_savings?: number
+          business_case_id?: string | null
+          change_summary?: string | null
+          competitive_advantage?: string | null
+          created_at?: string | null
+          created_by?: string | null
+          current_situation?: string | null
+          executive_summary?: string | null
+          expected_benefits?: string | null
+          generated_document?: Json | null
+          id?: string
+          implementation_time?: string | null
+          is_current?: boolean | null
+          is_draft?: boolean | null
+          payback_period_months?: number | null
+          problem_statement?: string | null
+          productivity_improvements?: string | null
+          project_name?: string
+          proposed_solution?: string | null
+          risk_mitigation?: string | null
+          risks?: string | null
+          roi_percentage?: number | null
+          save_type?: string | null
+          target_audience?: string | null
+          total_investment?: number
+          urgency?: string | null
+          user_id?: string
+          version_label?: string | null
+          version_number?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "business_case_versions_business_case_id_fkey"
+            columns: ["business_case_id"]
+            isOneToOne: false
+            referencedRelation: "business_cases"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       business_cases: {
         Row: {
           annual_savings: number
           competitive_advantage: string | null
           created_at: string
           current_situation: string | null
+          current_version_id: string | null
           executive_summary: string | null
+          expected_benefits: string | null
           id: string
+          implementation_time: string | null
+          is_draft: boolean | null
+          last_draft_saved_at: string | null
           payback_period: number | null
           pdf_url: string | null
+          problem_statement: string | null
           productivity_improvements: string | null
           project_id: string | null
           project_name: string
           proposed_solution: string | null
           related_quote_id: string | null
           risk_mitigation: string | null
+          risks: string | null
           roi_percentage: number
           status: string
+          target_audience: string | null
           total_investment: number
           updated_at: string
+          urgency: string | null
           user_id: string
+          version_count: number | null
         }
         Insert: {
           annual_savings?: number
           competitive_advantage?: string | null
           created_at?: string
           current_situation?: string | null
+          current_version_id?: string | null
           executive_summary?: string | null
+          expected_benefits?: string | null
           id?: string
+          implementation_time?: string | null
+          is_draft?: boolean | null
+          last_draft_saved_at?: string | null
           payback_period?: number | null
           pdf_url?: string | null
+          problem_statement?: string | null
           productivity_improvements?: string | null
           project_id?: string | null
           project_name: string
           proposed_solution?: string | null
           related_quote_id?: string | null
           risk_mitigation?: string | null
+          risks?: string | null
           roi_percentage?: number
           status?: string
+          target_audience?: string | null
           total_investment?: number
           updated_at?: string
+          urgency?: string | null
           user_id: string
+          version_count?: number | null
         }
         Update: {
           annual_savings?: number
           competitive_advantage?: string | null
           created_at?: string
           current_situation?: string | null
+          current_version_id?: string | null
           executive_summary?: string | null
+          expected_benefits?: string | null
           id?: string
+          implementation_time?: string | null
+          is_draft?: boolean | null
+          last_draft_saved_at?: string | null
           payback_period?: number | null
           pdf_url?: string | null
+          problem_statement?: string | null
           productivity_improvements?: string | null
           project_id?: string | null
           project_name?: string
           proposed_solution?: string | null
           related_quote_id?: string | null
           risk_mitigation?: string | null
+          risks?: string | null
           roi_percentage?: number
           status?: string
+          target_audience?: string | null
           total_investment?: number
           updated_at?: string
+          urgency?: string | null
           user_id?: string
+          version_count?: number | null
         }
         Relationships: [
           {
@@ -1539,12 +1673,24 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      cleanup_old_versions: {
+        Args: { p_business_case_id: string }
+        Returns: undefined
+      }
+      get_next_version_number: {
+        Args: { p_business_case_id: string }
+        Returns: number
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
           _user_id: string
         }
         Returns: boolean
+      }
+      set_current_version: {
+        Args: { p_version_id: string }
+        Returns: undefined
       }
     }
     Enums: {

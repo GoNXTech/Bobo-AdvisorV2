@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Header } from '@/components/Header';
 import { Search, Filter, Grid3X3, List, FileText, Globe, Video, BookOpen, Loader2, Plus, Building2, X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -173,7 +174,9 @@ export default function VendorResources() {
   };
 
   return (
-    <div className="container mx-auto py-8 px-4 max-w-7xl">
+    <>
+      <Header />
+      <div className="container mx-auto py-8 px-4 max-w-7xl">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
         <div>
@@ -423,5 +426,6 @@ export default function VendorResources() {
         onResourceAdded={loadResources}
       />
     </div>
+    </>
   );
 }

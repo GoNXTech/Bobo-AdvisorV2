@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Search, Laptop, Server, Shield, Cloud } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { PreSalesHelpButton } from "@/components/PreSalesHelpButton";
 
 const Marketplace = () => {
   const [products, setProducts] = useState<any[]>([]);
@@ -59,11 +60,17 @@ const Marketplace = () => {
       <div className="container mx-auto px-4 py-8">
         <div className="max-w-7xl mx-auto space-y-8">
           {/* Header */}
-          <div className="space-y-4">
-            <h1 className="text-3xl font-bold">Marketplace</h1>
-            <p className="text-muted-foreground">
-              Browse our catalog of technology products with transparent pricing
-            </p>
+          <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
+            <div className="space-y-2">
+              <h1 className="text-3xl font-bold">Marketplace</h1>
+              <p className="text-muted-foreground">
+                Browse our catalog of technology products with transparent pricing
+              </p>
+            </div>
+            <PreSalesHelpButton 
+              sourcePage="marketplace"
+              wizardContext={{ currentCategory: selectedCategory, searchQuery }}
+            />
           </div>
 
           {/* Search */}

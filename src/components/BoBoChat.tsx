@@ -47,6 +47,7 @@ import { MobileMessageBubble } from "@/components/mobile/MobileMessageBubble";
 import { MobileTypingIndicator } from "@/components/mobile/MobileTypingIndicator";
 import { MobileChatInput } from "@/components/mobile/MobileChatInput";
 import { MobileChatSidebar } from "@/components/mobile/MobileChatSidebar";
+import { PreSalesHelpLink } from "@/components/PreSalesHelpLink";
 import { cn } from "@/lib/utils";
 
 interface BoBoChatProps {
@@ -1132,7 +1133,7 @@ export const BoBoChat = ({ onClose, initialConversationId }: BoBoChatProps) => {
               </div>
             )}
 
-            <CardContent className="border-t pt-4">
+            <CardContent className="border-t pt-4 space-y-2">
               <div className="flex gap-2">
                 <Input
                   placeholder="Ask BoBo about technology products..."
@@ -1144,6 +1145,16 @@ export const BoBoChat = ({ onClose, initialConversationId }: BoBoChatProps) => {
                 <Button onClick={handleSend} disabled={loading || !input.trim()} className="bg-gradient-hero">
                   <Send className="w-4 h-4" />
                 </Button>
+              </div>
+              <div className="flex justify-center">
+                <PreSalesHelpLink 
+                  sourcePage="bobo-chat"
+                  wizardContext={{ 
+                    conversationId: currentConversationId,
+                    projectName: currentProject?.name,
+                    messageCount: messages.length 
+                  }}
+                />
               </div>
             </CardContent>
           </div>

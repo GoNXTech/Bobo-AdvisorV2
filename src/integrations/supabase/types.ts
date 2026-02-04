@@ -825,6 +825,75 @@ export type Database = {
           },
         ]
       }
+      presales_requests: {
+        Row: {
+          assigned_at: string | null
+          assigned_to: string | null
+          attachments: Json | null
+          best_time_to_reach: string | null
+          company: string
+          created_at: string
+          description: string
+          email: string
+          id: string
+          name: string
+          phone: string | null
+          preferred_contact_method: string
+          request_number: string
+          resolved_at: string | null
+          source_page: string | null
+          status: string
+          timezone: string | null
+          updated_at: string
+          user_id: string | null
+          wizard_context: Json | null
+        }
+        Insert: {
+          assigned_at?: string | null
+          assigned_to?: string | null
+          attachments?: Json | null
+          best_time_to_reach?: string | null
+          company: string
+          created_at?: string
+          description: string
+          email: string
+          id?: string
+          name: string
+          phone?: string | null
+          preferred_contact_method: string
+          request_number: string
+          resolved_at?: string | null
+          source_page?: string | null
+          status?: string
+          timezone?: string | null
+          updated_at?: string
+          user_id?: string | null
+          wizard_context?: Json | null
+        }
+        Update: {
+          assigned_at?: string | null
+          assigned_to?: string | null
+          attachments?: Json | null
+          best_time_to_reach?: string | null
+          company?: string
+          created_at?: string
+          description?: string
+          email?: string
+          id?: string
+          name?: string
+          phone?: string | null
+          preferred_contact_method?: string
+          request_number?: string
+          resolved_at?: string | null
+          source_page?: string | null
+          status?: string
+          timezone?: string | null
+          updated_at?: string
+          user_id?: string | null
+          wizard_context?: Json | null
+        }
+        Relationships: []
+      }
       products: {
         Row: {
           brand: string

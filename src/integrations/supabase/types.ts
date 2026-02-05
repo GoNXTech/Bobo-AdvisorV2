@@ -825,6 +825,44 @@ export type Database = {
           },
         ]
       }
+      presales_request_activities: {
+        Row: {
+          activity_type: string
+          created_at: string | null
+          description: string | null
+          id: string
+          metadata: Json | null
+          performed_by: string | null
+          request_id: string
+        }
+        Insert: {
+          activity_type: string
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          metadata?: Json | null
+          performed_by?: string | null
+          request_id: string
+        }
+        Update: {
+          activity_type?: string
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          metadata?: Json | null
+          performed_by?: string | null
+          request_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "presales_request_activities_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "presales_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       presales_requests: {
         Row: {
           assigned_at: string | null
@@ -835,12 +873,17 @@ export type Database = {
           created_at: string
           description: string
           email: string
+          estimated_deal_value: number | null
+          first_response_at: string | null
           id: string
           name: string
           phone: string | null
           preferred_contact_method: string
+          priority: string | null
           request_number: string
           resolved_at: string | null
+          response_time_minutes: number | null
+          sla_response_due_at: string | null
           source_page: string | null
           status: string
           timezone: string | null
@@ -857,12 +900,17 @@ export type Database = {
           created_at?: string
           description: string
           email: string
+          estimated_deal_value?: number | null
+          first_response_at?: string | null
           id?: string
           name: string
           phone?: string | null
           preferred_contact_method: string
+          priority?: string | null
           request_number: string
           resolved_at?: string | null
+          response_time_minutes?: number | null
+          sla_response_due_at?: string | null
           source_page?: string | null
           status?: string
           timezone?: string | null
@@ -879,12 +927,17 @@ export type Database = {
           created_at?: string
           description?: string
           email?: string
+          estimated_deal_value?: number | null
+          first_response_at?: string | null
           id?: string
           name?: string
           phone?: string | null
           preferred_contact_method?: string
+          priority?: string | null
           request_number?: string
           resolved_at?: string | null
+          response_time_minutes?: number | null
+          sla_response_due_at?: string | null
           source_page?: string | null
           status?: string
           timezone?: string | null
@@ -1742,6 +1795,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      calculate_sla_due_date: { Args: { created: string }; Returns: string }
       cleanup_old_versions: {
         Args: { p_business_case_id: string }
         Returns: undefined

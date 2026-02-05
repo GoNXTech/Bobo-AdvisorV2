@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -27,6 +27,7 @@ import {
   Wifi,
   RefreshCw,
   Loader2,
+  MessageCircle,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
@@ -41,6 +42,7 @@ import {
 import { arrowApi, WorkflowResult } from "@/lib/arrowApi";
 import { WorkflowProgressModal } from "./WorkflowProgressModal";
 import { InventoryStatusBadge } from "./InventoryStatusBadge";
+import { useQuoteConversation } from "@/hooks/useQuoteConversation";
 
 interface QuoteProduct {
   name: string;
@@ -75,6 +77,7 @@ interface QuoteDetailModalProps {
   onGenerateBusinessCase: (quote: Quote) => void;
   onStageChange?: (stage: QuoteStage, note?: string) => void;
   onRequestNewQuote?: (quote: Quote) => void;
+  onContinueConversation?: (quoteId: string, conversationId: string) => void;
 }
 
 const tierConfig: Record<string, { label: string; className: string }> = {
@@ -108,11 +111,57 @@ export const QuoteDetailModal = ({
   onGenerateBusinessCase,
   onStageChange,
   onRequestNewQuote,
+  onContinueConversation,
 }: QuoteDetailModalProps) => {
   const { toast } = useToast();
   const [isSubmittingPO, setIsSubmittingPO] = useState(false);
   const [showWorkflowModal, setShowWorkflowModal] = useState(false);
   const [workflowResult, setWorkflowResult] = useState<WorkflowResult | null>(null);
+  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [isLoadingConversation, setIsLoadingConversation] = useState(false);
+  
+  const { getQuoteConversation, markConversationContinued } = useQuoteConversation();
+
+  // Load conversation link when modal opens
+  useEffect(() => {
+    if (open && quote?.id) {
+      loadConversationLink();
+    }
+  }, [open, quote?.id]);
+
+  const loadConversationLink = async () => {
+    if (!quote?.id) return;
+    setIsLoadingConversation(true);
+    try {
+      const convId = await getQuoteConversation(quote.id);
+      setConversationId(convId);
+    } catch (error) {
+      console.error('Error loading conversation link:', error);
+    } finally {
+      setIsLoadingConversation(false);
+    }
+  };
+
+  const handleContinueConversation = async () => {
+    if (!conversationId || !quote?.id) {
+      toast({
+        title: "No Conversation Found",
+        description: "This quote wasn't generated from a conversation.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Mark that user continued from this quote
+    await markConversationContinued(quote.id);
+
+    // Call the callback to navigate to chat
+    if (onContinueConversation) {
+      onContinueConversation(quote.id, conversationId);
+    }
+
+    onClose();
+  };
 
   if (!quote) return null;
 
@@ -456,6 +505,23 @@ export const QuoteDetailModal = ({
                 currentStage={quote.stage}
                 onStageChange={onStageChange}
               />
+            )}
+            {/* Continue Conversation Button */}
+            {conversationId && onContinueConversation && !isExpired && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleContinueConversation}
+                disabled={isLoadingConversation}
+                className="border-primary/30 hover:border-primary hover:bg-primary/5"
+              >
+                {isLoadingConversation ? (
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                ) : (
+                  <MessageCircle className="w-4 h-4 mr-2" />
+                )}
+                Continue Conversation
+              </Button>
             )}
           </div>
           <div className="flex flex-wrap gap-2">

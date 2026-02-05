@@ -60,6 +60,10 @@ const Quotes = () => {
   const [showChat, setShowChat] = useState(false);
   const [businessCasePrompt, setBusinessCasePrompt] = useState<string | null>(null);
   
+  // Conversation continuation state
+  const [chatConversationId, setChatConversationId] = useState<string | null>(null);
+  const [chatContinuationQuoteId, setChatContinuationQuoteId] = useState<string | null>(null);
+  
   // Filter and sort state
   const [activeFilter, setActiveFilter] = useState<StageFilter>("all");
   const [sortBy, setSortBy] = useState<SortOption>("expires_at");
@@ -566,9 +570,11 @@ const Quotes = () => {
         }
         onRequestNewQuote={handleRequestNewQuote}
         onContinueConversation={(quoteId, conversationId) => {
-          // Close the modal and navigate to chat with conversation context
+          // Store context and open BoBo inline
+          setChatConversationId(conversationId);
+          setChatContinuationQuoteId(quoteId);
           setSelectedQuote(null);
-          navigate(`/chat-history?conversation=${conversationId}&quote=${quoteId}`);
+          setShowChat(true);
         }}
       />
 
@@ -579,8 +585,28 @@ const Quotes = () => {
         onClose={closeComparison}
       />
 
-      {/* BoBo Chat for Business Case Generation */}
-      {showChat && <BoBoChat onClose={() => setShowChat(false)} />}
+      {/* BoBo Chat for Business Case Generation or Conversation Continuation */}
+      {showChat && (
+        <BoBoChat 
+          onClose={() => {
+            setShowChat(false);
+            setChatConversationId(null);
+            setChatContinuationQuoteId(null);
+          }}
+          initialConversationId={chatConversationId}
+          continuationQuoteId={chatContinuationQuoteId}
+          onCloseReturnToQuote={(quoteId) => {
+            setShowChat(false);
+            setChatConversationId(null);
+            setChatContinuationQuoteId(null);
+            // Find and reopen the quote
+            const quoteToReopen = quotes.find(q => q.id === quoteId);
+            if (quoteToReopen) {
+              setSelectedQuote(quoteToReopen);
+            }
+          }}
+        />
+      )}
     </div>
   );
 };

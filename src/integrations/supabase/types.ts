@@ -880,6 +880,7 @@ export type Database = {
           phone: string | null
           preferred_contact_method: string
           priority: string | null
+          project_id: string | null
           request_number: string
           resolved_at: string | null
           response_time_minutes: number | null
@@ -907,6 +908,7 @@ export type Database = {
           phone?: string | null
           preferred_contact_method: string
           priority?: string | null
+          project_id?: string | null
           request_number: string
           resolved_at?: string | null
           response_time_minutes?: number | null
@@ -934,6 +936,7 @@ export type Database = {
           phone?: string | null
           preferred_contact_method?: string
           priority?: string | null
+          project_id?: string | null
           request_number?: string
           resolved_at?: string | null
           response_time_minutes?: number | null
@@ -945,7 +948,15 @@ export type Database = {
           user_id?: string | null
           wizard_context?: Json | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "presales_requests_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       products: {
         Row: {

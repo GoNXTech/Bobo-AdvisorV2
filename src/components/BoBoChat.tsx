@@ -54,6 +54,7 @@ interface BoBoChatProps {
   onClose: () => void;
   initialConversationId?: string | null;
   continuationQuoteId?: string | null;
+  onCloseReturnToQuote?: (quoteId: string) => void;
 }
 
 type ProjectMatch = ProjectContextProject & {
@@ -131,7 +132,7 @@ const extractProjectName = (message: string): string | null => {
   return null;
 };
 
-export const BoBoChat = ({ onClose, initialConversationId, continuationQuoteId }: BoBoChatProps) => {
+export const BoBoChat = ({ onClose, initialConversationId, continuationQuoteId, onCloseReturnToQuote }: BoBoChatProps) => {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
 
@@ -581,6 +582,15 @@ export const BoBoChat = ({ onClose, initialConversationId, continuationQuoteId }
     setCurrentProjectStats(null);
   };
 
+  // Handle closing BoBo - return to quote if we came from one
+  const handleClose = () => {
+    if (continuationQuoteId && onCloseReturnToQuote) {
+      onCloseReturnToQuote(continuationQuoteId);
+    } else {
+      onClose();
+    }
+  };
+
   const handleSelectConversation = async (conversation: Conversation) => {
     setMessages(conversation.messages);
     setCurrentConversationId(conversation.id);
@@ -881,7 +891,7 @@ export const BoBoChat = ({ onClose, initialConversationId, continuationQuoteId }
                 </p>
               </div>
             </div>
-            <Button variant="ghost" size="icon" onClick={onClose}>
+            <Button variant="ghost" size="icon" onClick={handleClose}>
               <X className="w-5 h-5" />
             </Button>
           </CardHeader>
@@ -1089,7 +1099,7 @@ export const BoBoChat = ({ onClose, initialConversationId, continuationQuoteId }
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
-                <Button variant="ghost" size="icon" onClick={onClose}>
+                <Button variant="ghost" size="icon" onClick={handleClose}>
                   <X className="w-5 h-5" />
                 </Button>
               </div>

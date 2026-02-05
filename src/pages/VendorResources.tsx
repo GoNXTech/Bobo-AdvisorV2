@@ -11,6 +11,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { ResourceCard } from '@/components/ResourceCard';
 import { ResourcePreviewModal } from '@/components/ResourcePreviewModal';
 import { AddResourceModal } from '@/components/AddResourceModal';
+import { PreSalesHelpButton } from '@/components/PreSalesHelpButton';
 import { cn } from '@/lib/utils';
 
 interface Vendor {
@@ -185,12 +186,18 @@ export default function VendorResources() {
             Access datasheets, whitepapers, and technical documentation from our vendor partners
           </p>
         </div>
+      <div className="flex items-center gap-3">
+        <PreSalesHelpButton 
+          sourcePage="vendor_resources"
+          wizardContext={{ currentView: 'resource_library' }}
+        />
         {isAdmin && (
           <Button onClick={() => setIsAddModalOpen(true)}>
             <Plus className="w-4 h-4 mr-2" />
             Add Resource
           </Button>
         )}
+      </div>
       </div>
 
       {/* Stats Cards */}

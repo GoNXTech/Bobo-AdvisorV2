@@ -16,32 +16,33 @@
  import { cn } from '@/lib/utils';
  import { useToast } from '@/hooks/use-toast';
  
- interface PresalesRequest {
-   id: string;
-   request_number: string;
-   name: string;
-   email: string;
-   company: string;
-   phone?: string;
-   description: string;
-   preferred_contact_method: string;
-   best_time_to_reach?: string;
-   timezone?: string;
-   status: string;
-   priority: string;
-   assigned_to?: string;
-   assigned_at?: string;
-   source_page?: string;
+interface PresalesRequest {
+  id: string;
+  request_number: string;
+  name: string;
+  email: string;
+  company: string;
+  phone?: string;
+  description: string;
+  preferred_contact_method: string;
+  best_time_to_reach?: string;
+  timezone?: string;
+  status: string;
+  priority: string;
+  assigned_to?: string;
+  assigned_at?: string;
+  source_page?: string;
   wizard_context?: unknown;
   attachments?: unknown;
-   sla_response_due_at?: string;
-   first_response_at?: string;
-   response_time_minutes?: number;
-   estimated_deal_value?: number;
-   created_at: string;
-   updated_at: string;
-   user_id?: string;
- }
+  sla_response_due_at?: string;
+  first_response_at?: string;
+  response_time_minutes?: number;
+  estimated_deal_value?: number;
+  created_at: string;
+  updated_at: string;
+  user_id?: string;
+  project_id?: string;
+}
  
  interface Engineer {
    id: string;

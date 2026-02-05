@@ -442,15 +442,15 @@ export const PreSalesHelpModal = ({
                 </div>
                 
                 <Select
-                  value={formData.projectId}
-                  onValueChange={(value) => handleInputChange('projectId', value)}
+                  value={formData.projectId || "none"}
+                  onValueChange={(value) => handleInputChange('projectId', value === "none" ? "" : value)}
                   disabled={isLoadingProjects}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder={isLoadingProjects ? "Loading projects..." : "Select a project..."} />
                   </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="">No project</SelectItem>
+                <SelectContent>
+                    <SelectItem value="none">No project</SelectItem>
                     {projects.map(project => (
                       <SelectItem key={project.id} value={project.id}>
                         <div className="flex items-center gap-2">

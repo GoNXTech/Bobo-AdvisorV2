@@ -53,6 +53,7 @@ import { cn } from "@/lib/utils";
 interface BoBoChatProps {
   onClose: () => void;
   initialConversationId?: string | null;
+  continuationQuoteId?: string | null;
 }
 
 type ProjectMatch = ProjectContextProject & {
@@ -130,7 +131,7 @@ const extractProjectName = (message: string): string | null => {
   return null;
 };
 
-export const BoBoChat = ({ onClose, initialConversationId }: BoBoChatProps) => {
+export const BoBoChat = ({ onClose, initialConversationId, continuationQuoteId }: BoBoChatProps) => {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
 
@@ -157,6 +158,7 @@ export const BoBoChat = ({ onClose, initialConversationId }: BoBoChatProps) => {
   const [deletedConversationId, setDeletedConversationId] = useState<string | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const continuationProcessedRef = useRef<string | null>(null);
   const { toast } = useToast();
   const autoSaveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -197,6 +199,52 @@ export const BoBoChat = ({ onClose, initialConversationId }: BoBoChatProps) => {
       loadMostRecentConversation();
     }
   }, [initialConversationId]);
+
+  // Handle continuation from a quote - this effect runs when conversation is loaded
+  // We use a ref to prevent duplicate processing
+  useEffect(() => {
+    const processContinuation = async () => {
+      if (!continuationQuoteId || !currentConversationId || messages.length <= 1) return;
+      if (continuationProcessedRef.current === continuationQuoteId) return;
+      
+      continuationProcessedRef.current = continuationQuoteId;
+      
+      try {
+        const { data: quote, error } = await supabase
+          .from('quotes')
+          .select('quote_number, total_amount, products')
+          .eq('id', continuationQuoteId)
+          .single();
+
+        if (error || !quote) return;
+
+        const products = quote.products as any[];
+        const productTier = products?.[0]?.tier || 'standard';
+        const totalAmount = quote.total_amount || 0;
+
+        // Check if we've already added a continuation message
+        const lastMessage = messages[messages.length - 1];
+        if (lastMessage?.content?.includes(quote.quote_number)) return;
+
+        let userMessage: string;
+        if (productTier === 'premium') {
+          userMessage = `I've reviewed the quote (${quote.quote_number}) for $${totalAmount.toLocaleString()}. Can we explore more affordable alternatives while keeping similar features?`;
+        } else if (productTier === 'affordable') {
+          userMessage = `I've reviewed the quote (${quote.quote_number}) for $${totalAmount.toLocaleString()}. Can you show me higher-performance options with better specifications?`;
+        } else {
+          userMessage = `I've reviewed the quote (${quote.quote_number}) for $${totalAmount.toLocaleString()}. I'd like to explore some alternative configurations or compare with other options.`;
+        }
+
+        const newMessages: Message[] = [...messages, { role: 'user', content: userMessage }];
+        setMessages(newMessages);
+        
+      } catch (error) {
+        console.error('Error handling continuation from quote:', error);
+      }
+    };
+
+    processContinuation();
+  }, [continuationQuoteId, currentConversationId, messages]);
 
   const loadConversationById = async (conversationId: string) => {
     const { data, error } = await supabase

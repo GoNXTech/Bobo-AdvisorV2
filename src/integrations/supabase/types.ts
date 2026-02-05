@@ -1305,6 +1305,51 @@ export type Database = {
           },
         ]
       }
+      quote_conversation_links: {
+        Row: {
+          continued_at: string | null
+          conversation_id: string
+          created_at: string | null
+          generated_at: string | null
+          id: string
+          quote_id: string
+          user_continued: boolean | null
+        }
+        Insert: {
+          continued_at?: string | null
+          conversation_id: string
+          created_at?: string | null
+          generated_at?: string | null
+          id?: string
+          quote_id: string
+          user_continued?: boolean | null
+        }
+        Update: {
+          continued_at?: string | null
+          conversation_id?: string
+          created_at?: string | null
+          generated_at?: string | null
+          id?: string
+          quote_id?: string
+          user_continued?: boolean | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quote_conversation_links_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quote_conversation_links_quote_id_fkey"
+            columns: ["quote_id"]
+            isOneToOne: false
+            referencedRelation: "quotes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       quotes: {
         Row: {
           approval_notes: string | null

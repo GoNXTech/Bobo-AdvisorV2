@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Header } from "@/components/Header";
 import { Card, CardContent } from "@/components/ui/card";
@@ -28,12 +28,39 @@ const ChatHistory = () => {
   const [loading, setLoading] = useState(true);
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
   const [showBoBoChat, setShowBoBoChat] = useState(false);
+  const [continuationQuoteId, setContinuationQuoteId] = useState<string | null>(null);
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { toast } = useToast();
 
   useEffect(() => {
     loadChatHistory();
   }, []);
+
+  // Handle URL params for continuing conversation from quote
+  useEffect(() => {
+    const conversationParam = searchParams.get('conversation');
+    const quoteParam = searchParams.get('quote');
+    
+    if (conversationParam) {
+      // Clear URL params to avoid re-triggering
+      setSearchParams({});
+      
+      // Set the quote ID for continuation context
+      if (quoteParam) {
+        setContinuationQuoteId(quoteParam);
+      }
+      
+      // Open the chat with this conversation
+      setSelectedConversationId(conversationParam);
+      setShowBoBoChat(true);
+      
+      toast({
+        title: "Continuing Conversation",
+        description: "Picking up where you left off...",
+      });
+    }
+  }, [searchParams, setSearchParams, toast]);
 
   const loadChatHistory = async () => {
     try {
@@ -135,6 +162,7 @@ const ChatHistory = () => {
   const handleCloseBoBoChat = () => {
     setShowBoBoChat(false);
     setSelectedConversationId(null);
+    setContinuationQuoteId(null);
     // Refresh the list in case conversation was updated
     loadChatHistory();
   };
@@ -144,6 +172,7 @@ const ChatHistory = () => {
       <BoBoChat 
         onClose={handleCloseBoBoChat} 
         initialConversationId={selectedConversationId}
+        continuationQuoteId={continuationQuoteId}
       />
     );
   }

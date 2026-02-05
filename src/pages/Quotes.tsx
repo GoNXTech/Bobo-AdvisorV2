@@ -565,6 +565,11 @@ const Quotes = () => {
           selectedQuote && updateQuoteStage(selectedQuote.id, stage, note)
         }
         onRequestNewQuote={handleRequestNewQuote}
+        onContinueConversation={(quoteId, conversationId) => {
+          // Close the modal and navigate to chat with conversation context
+          setSelectedQuote(null);
+          navigate(`/chat-history?conversation=${conversationId}&quote=${quoteId}`);
+        }}
       />
 
       {/* Quote Comparison Modal */}

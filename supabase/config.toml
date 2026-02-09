@@ -20,3 +20,15 @@ verify_jwt = true
 
 [functions.presales-request-notification]
 verify_jwt = true
+
+[functions.distributor-pricing]
+verify_jwt = true
+
+[functions.deal-registration-submit]
+verify_jwt = true
+
+[functions.inventory-check]
+verify_jwt = true
+
+[functions.analyze-message]
+verify_jwt = true

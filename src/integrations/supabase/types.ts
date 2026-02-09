@@ -14,6 +14,60 @@ export type Database = {
   }
   public: {
     Tables: {
+      api_request_log: {
+        Row: {
+          created_at: string | null
+          distributor_name: string | null
+          endpoint: string
+          error_code: string | null
+          error_message: string | null
+          error_occurred: boolean | null
+          http_method: string
+          id: string
+          initiated_by: string | null
+          related_quote_id: string | null
+          request_payload: Json | null
+          request_purpose: string | null
+          response_body: Json | null
+          response_status: number | null
+          response_time_ms: number | null
+        }
+        Insert: {
+          created_at?: string | null
+          distributor_name?: string | null
+          endpoint: string
+          error_code?: string | null
+          error_message?: string | null
+          error_occurred?: boolean | null
+          http_method: string
+          id?: string
+          initiated_by?: string | null
+          related_quote_id?: string | null
+          request_payload?: Json | null
+          request_purpose?: string | null
+          response_body?: Json | null
+          response_status?: number | null
+          response_time_ms?: number | null
+        }
+        Update: {
+          created_at?: string | null
+          distributor_name?: string | null
+          endpoint?: string
+          error_code?: string | null
+          error_message?: string | null
+          error_occurred?: boolean | null
+          http_method?: string
+          id?: string
+          initiated_by?: string | null
+          related_quote_id?: string | null
+          request_payload?: Json | null
+          request_purpose?: string | null
+          response_body?: Json | null
+          response_status?: number | null
+          response_time_ms?: number | null
+        }
+        Relationships: []
+      }
       bobo_conversations: {
         Row: {
           bobo_helpfulness_rating: number | null
@@ -672,72 +726,147 @@ export type Database = {
       }
       deal_registrations: {
         Row: {
+          agent_id: string | null
           approval_date: string | null
           approval_expected_date: string | null
+          approved_at: string | null
+          approved_by_vendor_rep: string | null
           arrow_reference: string | null
+          auto_submitted: boolean | null
           close_date: string | null
+          competitor_info: string | null
           created_at: string | null
+          customer_company: string | null
+          customer_email: string | null
           customer_name: string | null
-          deal_number: string
+          customer_phone: string | null
+          deal_number: string | null
+          deal_reg_number: string | null
+          distributor_name: string | null
+          end_customer_name: string | null
+          expires_at: string | null
           id: string
+          last_retry_at: string | null
           metadata: Json | null
           opportunity_value: number | null
+          products: Json | null
+          project_description: string | null
           project_id: string | null
+          protected_discount_percentage: number | null
           protected_margin: number | null
+          protected_price_valid_until: string | null
           quote_id: string | null
           rebate_percentage: number | null
+          rejected_at: string | null
           rejection_reason: string | null
-          status: string
+          retry_count: number | null
+          special_pricing_granted: boolean | null
+          status: string | null
           submission_date: string | null
+          submission_method: string | null
+          submitted_at: string | null
+          submitted_by: string | null
           updated_at: string | null
           user_id: string
-          vendor: string
+          vendor: string | null
+          vendor_name: string | null
+          vendor_notes: string | null
           vendor_reference: string | null
         }
         Insert: {
+          agent_id?: string | null
           approval_date?: string | null
           approval_expected_date?: string | null
+          approved_at?: string | null
+          approved_by_vendor_rep?: string | null
           arrow_reference?: string | null
+          auto_submitted?: boolean | null
           close_date?: string | null
+          competitor_info?: string | null
           created_at?: string | null
+          customer_company?: string | null
+          customer_email?: string | null
           customer_name?: string | null
-          deal_number: string
+          customer_phone?: string | null
+          deal_number?: string | null
+          deal_reg_number?: string | null
+          distributor_name?: string | null
+          end_customer_name?: string | null
+          expires_at?: string | null
           id?: string
+          last_retry_at?: string | null
           metadata?: Json | null
           opportunity_value?: number | null
+          products?: Json | null
+          project_description?: string | null
           project_id?: string | null
+          protected_discount_percentage?: number | null
           protected_margin?: number | null
+          protected_price_valid_until?: string | null
           quote_id?: string | null
           rebate_percentage?: number | null
+          rejected_at?: string | null
           rejection_reason?: string | null
-          status?: string
+          retry_count?: number | null
+          special_pricing_granted?: boolean | null
+          status?: string | null
           submission_date?: string | null
+          submission_method?: string | null
+          submitted_at?: string | null
+          submitted_by?: string | null
           updated_at?: string | null
           user_id: string
-          vendor: string
+          vendor?: string | null
+          vendor_name?: string | null
+          vendor_notes?: string | null
           vendor_reference?: string | null
         }
         Update: {
+          agent_id?: string | null
           approval_date?: string | null
           approval_expected_date?: string | null
+          approved_at?: string | null
+          approved_by_vendor_rep?: string | null
           arrow_reference?: string | null
+          auto_submitted?: boolean | null
           close_date?: string | null
+          competitor_info?: string | null
           created_at?: string | null
+          customer_company?: string | null
+          customer_email?: string | null
           customer_name?: string | null
-          deal_number?: string
+          customer_phone?: string | null
+          deal_number?: string | null
+          deal_reg_number?: string | null
+          distributor_name?: string | null
+          end_customer_name?: string | null
+          expires_at?: string | null
           id?: string
+          last_retry_at?: string | null
           metadata?: Json | null
           opportunity_value?: number | null
+          products?: Json | null
+          project_description?: string | null
           project_id?: string | null
+          protected_discount_percentage?: number | null
           protected_margin?: number | null
+          protected_price_valid_until?: string | null
           quote_id?: string | null
           rebate_percentage?: number | null
+          rejected_at?: string | null
           rejection_reason?: string | null
-          status?: string
+          retry_count?: number | null
+          special_pricing_granted?: boolean | null
+          status?: string | null
           submission_date?: string | null
+          submission_method?: string | null
+          submitted_at?: string | null
+          submitted_by?: string | null
           updated_at?: string | null
           user_id?: string
-          vendor?: string
+          vendor?: string | null
+          vendor_name?: string | null
+          vendor_notes?: string | null
           vendor_reference?: string | null
         }
         Relationships: [
@@ -756,6 +885,81 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      distributor_partners: {
+        Row: {
+          api_auth_type: string
+          api_base_url: string
+          api_credentials: Json | null
+          api_version: string | null
+          created_at: string | null
+          display_name: string
+          distributor_name: string
+          id: string
+          is_active: boolean | null
+          is_primary: boolean | null
+          last_sync_at: string | null
+          rate_limit_requests_per_day: number | null
+          rate_limit_requests_per_hour: number | null
+          service_regions: string[] | null
+          specializations: string[] | null
+          supports_deal_registration: boolean | null
+          supports_inventory: boolean | null
+          supports_ordering: boolean | null
+          supports_pricing: boolean | null
+          supports_tracking: boolean | null
+          updated_at: string | null
+          vendor_partners: string[] | null
+        }
+        Insert: {
+          api_auth_type: string
+          api_base_url: string
+          api_credentials?: Json | null
+          api_version?: string | null
+          created_at?: string | null
+          display_name: string
+          distributor_name: string
+          id?: string
+          is_active?: boolean | null
+          is_primary?: boolean | null
+          last_sync_at?: string | null
+          rate_limit_requests_per_day?: number | null
+          rate_limit_requests_per_hour?: number | null
+          service_regions?: string[] | null
+          specializations?: string[] | null
+          supports_deal_registration?: boolean | null
+          supports_inventory?: boolean | null
+          supports_ordering?: boolean | null
+          supports_pricing?: boolean | null
+          supports_tracking?: boolean | null
+          updated_at?: string | null
+          vendor_partners?: string[] | null
+        }
+        Update: {
+          api_auth_type?: string
+          api_base_url?: string
+          api_credentials?: Json | null
+          api_version?: string | null
+          created_at?: string | null
+          display_name?: string
+          distributor_name?: string
+          id?: string
+          is_active?: boolean | null
+          is_primary?: boolean | null
+          last_sync_at?: string | null
+          rate_limit_requests_per_day?: number | null
+          rate_limit_requests_per_hour?: number | null
+          service_regions?: string[] | null
+          specializations?: string[] | null
+          supports_deal_registration?: boolean | null
+          supports_inventory?: boolean | null
+          supports_ordering?: boolean | null
+          supports_pricing?: boolean | null
+          supports_tracking?: boolean | null
+          updated_at?: string | null
+          vendor_partners?: string[] | null
+        }
+        Relationships: []
       }
       marketing_opportunity_signals: {
         Row: {
@@ -957,6 +1161,78 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      pricing_cache: {
+        Row: {
+          available_quantity: number | null
+          cached_at: string | null
+          category: string | null
+          distributor_cost: number | null
+          distributor_name: string
+          expires_at: string | null
+          id: string
+          in_stock: boolean | null
+          last_verified_at: string | null
+          lead_time_days: number | null
+          manufacturer_part_number: string | null
+          msrp: number | null
+          product_description: string | null
+          product_name: string | null
+          product_sku: string
+          promotional_pricing: Json | null
+          shipping_weight: number | null
+          unit_price: number
+          upc_code: string | null
+          vendor_name: string | null
+          volume_discounts: Json | null
+        }
+        Insert: {
+          available_quantity?: number | null
+          cached_at?: string | null
+          category?: string | null
+          distributor_cost?: number | null
+          distributor_name: string
+          expires_at?: string | null
+          id?: string
+          in_stock?: boolean | null
+          last_verified_at?: string | null
+          lead_time_days?: number | null
+          manufacturer_part_number?: string | null
+          msrp?: number | null
+          product_description?: string | null
+          product_name?: string | null
+          product_sku: string
+          promotional_pricing?: Json | null
+          shipping_weight?: number | null
+          unit_price: number
+          upc_code?: string | null
+          vendor_name?: string | null
+          volume_discounts?: Json | null
+        }
+        Update: {
+          available_quantity?: number | null
+          cached_at?: string | null
+          category?: string | null
+          distributor_cost?: number | null
+          distributor_name?: string
+          expires_at?: string | null
+          id?: string
+          in_stock?: boolean | null
+          last_verified_at?: string | null
+          lead_time_days?: number | null
+          manufacturer_part_number?: string | null
+          msrp?: number | null
+          product_description?: string | null
+          product_name?: string | null
+          product_sku?: string
+          promotional_pricing?: Json | null
+          shipping_weight?: number | null
+          unit_price?: number
+          upc_code?: string | null
+          vendor_name?: string | null
+          volume_discounts?: Json | null
+        }
+        Relationships: []
       }
       products: {
         Row: {
@@ -1236,13 +1512,6 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "purchase_orders_deal_registration_id_fkey"
-            columns: ["deal_registration_id"]
-            isOneToOne: false
-            referencedRelation: "deal_registrations"
-            referencedColumns: ["id"]
-          },
-          {
             foreignKeyName: "purchase_orders_project_id_fkey"
             columns: ["project_id"]
             isOneToOne: false
@@ -1471,13 +1740,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "quotes_deal_registration_id_fkey"
-            columns: ["deal_registration_id"]
-            isOneToOne: false
-            referencedRelation: "deal_registrations"
-            referencedColumns: ["id"]
-          },
-          {
             foreignKeyName: "quotes_original_quote_id_fkey"
             columns: ["original_quote_id"]
             isOneToOne: false
@@ -1496,6 +1758,74 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rebate_tracking: {
+        Row: {
+          created_at: string | null
+          distributor_name: string | null
+          expected_payment_date: string | null
+          id: string
+          paid_at: string | null
+          payment_amount: number | null
+          payment_reference: string | null
+          qualification_criteria: Json | null
+          qualified_at: string | null
+          quote_id: string | null
+          rebate_amount: number | null
+          rebate_percentage: number | null
+          rebate_type: string | null
+          status: string | null
+          updated_at: string | null
+          user_id: string
+          vendor_name: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          distributor_name?: string | null
+          expected_payment_date?: string | null
+          id?: string
+          paid_at?: string | null
+          payment_amount?: number | null
+          payment_reference?: string | null
+          qualification_criteria?: Json | null
+          qualified_at?: string | null
+          quote_id?: string | null
+          rebate_amount?: number | null
+          rebate_percentage?: number | null
+          rebate_type?: string | null
+          status?: string | null
+          updated_at?: string | null
+          user_id: string
+          vendor_name?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          distributor_name?: string | null
+          expected_payment_date?: string | null
+          id?: string
+          paid_at?: string | null
+          payment_amount?: number | null
+          payment_reference?: string | null
+          qualification_criteria?: Json | null
+          qualified_at?: string | null
+          quote_id?: string | null
+          rebate_amount?: number | null
+          rebate_percentage?: number | null
+          rebate_type?: string | null
+          status?: string | null
+          updated_at?: string | null
+          user_id?: string
+          vendor_name?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rebate_tracking_quote_id_fkey"
+            columns: ["quote_id"]
+            isOneToOne: false
+            referencedRelation: "quotes"
             referencedColumns: ["id"]
           },
         ]
@@ -1610,6 +1940,87 @@ export type Database = {
           id?: string
           role?: Database["public"]["Enums"]["app_role"]
           user_id?: string
+        }
+        Relationships: []
+      }
+      vendor_partners: {
+        Row: {
+          account_manager_email: string | null
+          account_manager_name: string | null
+          created_at: string | null
+          deal_reg_api_available: boolean | null
+          deal_reg_approval_sla_hours: number | null
+          deal_reg_portal_url: string | null
+          display_name: string
+          id: string
+          is_active: boolean | null
+          is_partner: boolean | null
+          mdf_available: boolean | null
+          mdf_percentage: number | null
+          partner_since: string | null
+          partner_tier: string | null
+          primary_distributor: string | null
+          product_categories: string[] | null
+          rebate_programs: Json | null
+          requires_deal_registration: boolean | null
+          special_pricing_available: boolean | null
+          standard_margin_percentage: number | null
+          updated_at: string | null
+          vendor_code: string | null
+          vendor_name: string
+          volume_discount_tiers: Json | null
+        }
+        Insert: {
+          account_manager_email?: string | null
+          account_manager_name?: string | null
+          created_at?: string | null
+          deal_reg_api_available?: boolean | null
+          deal_reg_approval_sla_hours?: number | null
+          deal_reg_portal_url?: string | null
+          display_name: string
+          id?: string
+          is_active?: boolean | null
+          is_partner?: boolean | null
+          mdf_available?: boolean | null
+          mdf_percentage?: number | null
+          partner_since?: string | null
+          partner_tier?: string | null
+          primary_distributor?: string | null
+          product_categories?: string[] | null
+          rebate_programs?: Json | null
+          requires_deal_registration?: boolean | null
+          special_pricing_available?: boolean | null
+          standard_margin_percentage?: number | null
+          updated_at?: string | null
+          vendor_code?: string | null
+          vendor_name: string
+          volume_discount_tiers?: Json | null
+        }
+        Update: {
+          account_manager_email?: string | null
+          account_manager_name?: string | null
+          created_at?: string | null
+          deal_reg_api_available?: boolean | null
+          deal_reg_approval_sla_hours?: number | null
+          deal_reg_portal_url?: string | null
+          display_name?: string
+          id?: string
+          is_active?: boolean | null
+          is_partner?: boolean | null
+          mdf_available?: boolean | null
+          mdf_percentage?: number | null
+          partner_since?: string | null
+          partner_tier?: string | null
+          primary_distributor?: string | null
+          product_categories?: string[] | null
+          rebate_programs?: Json | null
+          requires_deal_registration?: boolean | null
+          special_pricing_available?: boolean | null
+          standard_margin_percentage?: number | null
+          updated_at?: string | null
+          vendor_code?: string | null
+          vendor_name?: string
+          volume_discount_tiers?: Json | null
         }
         Relationships: []
       }

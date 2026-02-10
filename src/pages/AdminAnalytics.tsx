@@ -30,7 +30,19 @@ import {
   DollarSign,
   ShoppingCart,
   Brain,
+  Activity,
+  Zap,
+  Database,
+  Package,
 } from "lucide-react";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 interface Analytics {
   totalConversations: number;
@@ -284,6 +296,7 @@ export default function AdminAnalytics() {
               <TabsTrigger value="conversations">Conversations</TabsTrigger>
               <TabsTrigger value="products">Products</TabsTrigger>
               <TabsTrigger value="signals">Marketing Signals</TabsTrigger>
+              <TabsTrigger value="backend">Backend Monitoring</TabsTrigger>
             </TabsList>
 
             <TabsContent value="overview" className="space-y-6">
@@ -588,6 +601,9 @@ export default function AdminAnalytics() {
                 </CardContent>
               </Card>
             </TabsContent>
+            <TabsContent value="backend" className="space-y-6">
+              <BackendMonitoringTab />
+            </TabsContent>
           </Tabs>
         )}
       </div>
@@ -618,5 +634,249 @@ function MetricCard({
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+function BackendMonitoringTab() {
+  const [stats, setStats] = useState({
+    apiCalls24h: 0,
+    dealRegsToday: 0,
+    activeDistributors: 0,
+    marginTotal: 0,
+    errorRate: 0,
+  });
+  const [recentActivity, setRecentActivity] = useState<any[]>([]);
+  const [distributors, setDistributors] = useState<any[]>([]);
+  const [dealRegs, setDealRegs] = useState<any[]>([]);
+
+  useEffect(() => {
+    loadBackendData();
+    const interval = setInterval(loadBackendData, 60000);
+    return () => clearInterval(interval);
+  }, []);
+
+  async function loadBackendData() {
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const [apiRes, errorRes, dealRegRes, distRes, activityRes, dealRegsRes] =
+      await Promise.all([
+        supabase
+          .from("api_request_log")
+          .select("*", { count: "exact", head: true })
+          .gte("created_at", yesterday.toISOString()),
+        supabase
+          .from("api_request_log")
+          .select("*", { count: "exact", head: true })
+          .eq("error_occurred", true)
+          .gte("created_at", yesterday.toISOString()),
+        supabase
+          .from("deal_registrations")
+          .select("*", { count: "exact", head: true })
+          .gte("created_at", today.toISOString()),
+        supabase
+          .from("distributor_partners")
+          .select("*")
+          .order("distributor_name"),
+        supabase
+          .from("api_request_log")
+          .select("*")
+          .order("created_at", { ascending: false })
+          .limit(10),
+        supabase
+          .from("deal_registrations")
+          .select("*")
+          .order("created_at", { ascending: false })
+          .limit(20),
+      ]);
+
+    const apiCount = apiRes.count || 0;
+    const errorCount = errorRes.count || 0;
+
+    setStats({
+      apiCalls24h: apiCount,
+      dealRegsToday: dealRegRes.count || 0,
+      activeDistributors: (distRes.data || []).filter((d: any) => d.is_active).length,
+      marginTotal: 0,
+      errorRate: apiCount > 0 ? (errorCount / apiCount) * 100 : 0,
+    });
+    setRecentActivity(activityRes.data || []);
+    setDistributors(distRes.data || []);
+    setDealRegs(dealRegsRes.data || []);
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Stats */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+        <MetricCard
+          title="API Calls (24h)"
+          value={stats.apiCalls24h.toLocaleString()}
+          icon={<Activity className="h-6 w-6" />}
+          color="text-blue-500"
+        />
+        <MetricCard
+          title="Deal Regs (Today)"
+          value={stats.dealRegsToday.toString()}
+          icon={<Zap className="h-6 w-6" />}
+          color="text-green-500"
+        />
+        <MetricCard
+          title="Active Distributors"
+          value={stats.activeDistributors.toString()}
+          icon={<Database className="h-6 w-6" />}
+          color="text-purple-500"
+        />
+        <MetricCard
+          title="Error Rate"
+          value={`${stats.errorRate.toFixed(2)}%`}
+          icon={<AlertCircle className="h-6 w-6" />}
+          color="text-orange-500"
+        />
+        <MetricCard
+          title="Margin (Today)"
+          value={`$${stats.marginTotal.toLocaleString()}`}
+          icon={<DollarSign className="h-6 w-6" />}
+          color="text-emerald-500"
+        />
+      </div>
+
+      {/* Recent API Activity */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Recent API Activity</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Time</TableHead>
+                <TableHead>Distributor</TableHead>
+                <TableHead>Endpoint</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Response Time</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {recentActivity.map((activity: any) => (
+                <TableRow key={activity.id}>
+                  <TableCell className="text-sm">
+                    {new Date(activity.created_at).toLocaleTimeString()}
+                  </TableCell>
+                  <TableCell>{activity.distributor_name || "—"}</TableCell>
+                  <TableCell className="font-mono text-xs">
+                    {activity.endpoint}
+                  </TableCell>
+                  <TableCell>
+                    <Badge
+                      variant={
+                        activity.response_status && activity.response_status < 400
+                          ? "default"
+                          : "destructive"
+                      }
+                    >
+                      {activity.response_status || "—"}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>{activity.response_time_ms ? `${activity.response_time_ms}ms` : "—"}</TableCell>
+                </TableRow>
+              ))}
+              {recentActivity.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center text-muted-foreground py-8">
+                    No API activity recorded yet.
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Distributor Status */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Package className="h-5 w-5" />
+              Distributor Status
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {distributors.map((dist: any) => (
+              <div key={dist.id} className="border rounded-lg p-4 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-medium">{dist.display_name}</span>
+                  <Badge variant={dist.is_active ? "default" : "secondary"}>
+                    {dist.is_active ? "Active" : "Inactive"}
+                  </Badge>
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {dist.supports_pricing && <Badge variant="outline" className="text-xs">Pricing</Badge>}
+                  {dist.supports_inventory && <Badge variant="outline" className="text-xs">Inventory</Badge>}
+                  {dist.supports_ordering && <Badge variant="outline" className="text-xs">Ordering</Badge>}
+                  {dist.supports_deal_registration && <Badge variant="outline" className="text-xs">Deal Reg</Badge>}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Last Sync: {dist.last_sync_at ? new Date(dist.last_sync_at).toLocaleString() : "Never"}
+                </p>
+              </div>
+            ))}
+            {distributors.length === 0 && (
+              <p className="text-center text-muted-foreground py-4">
+                No distributors configured yet.
+              </p>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Deal Registration Monitor */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Zap className="h-5 w-5" />
+              Recent Deal Registrations
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Vendor</TableHead>
+                  <TableHead>Customer</TableHead>
+                  <TableHead>Value</TableHead>
+                  <TableHead>Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {dealRegs.map((dr: any) => (
+                  <TableRow key={dr.id}>
+                    <TableCell>{dr.vendor_name || dr.vendor || "—"}</TableCell>
+                    <TableCell>{dr.customer_company || "—"}</TableCell>
+                    <TableCell>
+                      {dr.opportunity_value
+                        ? `$${Number(dr.opportunity_value).toLocaleString()}`
+                        : "—"}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="outline">{dr.status || "—"}</Badge>
+                    </TableCell>
+                  </TableRow>
+                ))}
+                {dealRegs.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={4} className="text-center text-muted-foreground py-8">
+                      No deal registrations yet.
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
   );
 }
